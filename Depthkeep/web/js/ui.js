@@ -530,56 +530,68 @@ export class UI {
     upper.appendChild(mid);
     left.appendChild(upper);
 
-    const detail = document.createElement("div");
-    detail.className = "cmz-detail";
-    if (recipe) {
-      const out = ITEMS[recipe.out.item];
-      const stationOk = !recipe.station || p.nearStation?.(recipe.station);
-      const partsOk = recipe.need.every((n) => p.count(n.item) >= n.count);
-      const ok = partsOk && stationOk;
-      const needStr = recipe.need.map((n) => ITEMS[n.item]?.name || n.item).join(", ");
-      const inspect = formatInspect(recipe.out.item);
-      const stationLine = recipe.station
-        ? stationOk
-          ? `Station: ${recipe.station} (nearby)`
-          : `Requires nearby ${recipe.station}`
-        : null;
-      const proj = recipe.project ? PROJECTS[recipe.project] : null;
-      const projectLine = proj
-        ? `Project: ${proj.name} · ${proj.stages.length} stages — ${proj.blurb}`
-        : recipe.blueprint && recipe.grants?.length
-          ? `Kit: ${recipe.grants.map((g) => `${ITEMS[g.item]?.name || g.item}×${g.count}`).join(", ")}`
-          : null;
-      const desc =
-        projectLine ||
-        inspect.lines.find((l) => l.startsWith("Used in:") || l.startsWith("World use:") || l.startsWith("Hardness:")) ||
-        this._recipeDesc(recipe, out);
-      detail.innerHTML = `
-        <button type="button" class="cmz-detail-preview" title="${ok ? "Craft" : stationOk ? "Need parts" : "Need station"}">${itemIconHtml(recipe.out.item)}</button>
-        <div class="cmz-detail-copy">
-          <div class="cmz-detail-name">${recipe.name.replace(/ x\d+$/, "")}</div>
-          <div class="cmz-detail-need">Components: ${needStr}</div>
-          ${stationLine ? `<div class="cmz-detail-station${stationOk ? "" : " locked"}">${stationLine}</div>` : ""}
-          <div class="cmz-detail-desc">${desc}</div>
-          <button type="button" class="cmz-inspect-btn">Inspect material</button>
-        </div>
-      `;
-      detail.querySelector(".cmz-detail-preview")?.addEventListener("click", () => {
-        if (!partsOk) this.toast("Need parts");
-        else if (!stationOk) this.toast(`Stand near a ${recipe.station}`);
-        else this._doCraft(recipe);
-      });
-      detail.querySelector(".cmz-inspect-btn")?.addEventListener("click", () => {
-        this.inspectKey = recipe.out.item;
-        this._showInspect(recipe.out.item);
-      });
+    // Dedicated scroll stack under the browser — never paints over the sublist
+    const detailStack = document.createElement("div");
+    detailStack.className = "cmz-detail-stack";
+
+    if (this.inspectKey) {
+      left.classList.add("inspecting");
+      detailStack.appendChild(this._buildInspectCard(this.inspectKey));
     } else {
-      detail.innerHTML = `<p class="cmz-empty">No recipes in this group.</p>`;
+      const detail = document.createElement("div");
+      detail.className = "cmz-detail";
+      if (recipe) {
+        const out = ITEMS[recipe.out.item];
+        const stationOk = !recipe.station || p.nearStation?.(recipe.station);
+        const partsOk = recipe.need.every((n) => p.count(n.item) >= n.count);
+        const ok = partsOk && stationOk;
+        const needStr = recipe.need.map((n) => ITEMS[n.item]?.name || n.item).join(", ");
+        const inspect = formatInspect(recipe.out.item);
+        const stationLine = recipe.station
+          ? stationOk
+            ? `Station: ${recipe.station} (nearby)`
+            : `Requires nearby ${recipe.station}`
+          : null;
+        const proj = recipe.project ? PROJECTS[recipe.project] : null;
+        const projectLine = proj
+          ? `Project: ${proj.name} · ${proj.stages.length} stages — ${proj.blurb}`
+          : recipe.blueprint && recipe.grants?.length
+            ? `Kit: ${recipe.grants.map((g) => `${ITEMS[g.item]?.name || g.item}×${g.count}`).join(", ")}`
+            : null;
+        const blurb = this._recipeDesc(recipe, out);
+        const facts = [];
+        if (needStr) facts.push(`Components: ${needStr}`);
+        if (stationLine) facts.push(stationLine);
+        if (projectLine) facts.push(projectLine);
+        for (const line of inspect.lines) {
+          if (!facts.includes(line)) facts.push(line);
+        }
+        detail.innerHTML = `
+          <button type="button" class="cmz-detail-preview" title="${ok ? "Craft" : stationOk ? "Need parts" : "Need station"}">${itemIconHtml(recipe.out.item)}</button>
+          <div class="cmz-detail-copy">
+            <div class="cmz-detail-name">${recipe.name.replace(/ x\d+$/, "")}</div>
+            <p class="cmz-detail-desc">${blurb}</p>
+            <ul class="cmz-detail-facts">${facts.map((f) => `<li>${f}</li>`).join("")}</ul>
+            <button type="button" class="cmz-inspect-btn">Inspect material</button>
+          </div>
+        `;
+        detail.querySelector(".cmz-detail-preview")?.addEventListener("click", () => {
+          if (!partsOk) this.toast("Need parts");
+          else if (!stationOk) this.toast(`Stand near a ${recipe.station}`);
+          else this._doCraft(recipe);
+        });
+        detail.querySelector(".cmz-inspect-btn")?.addEventListener("click", () => {
+          this.inspectKey = recipe.out.item;
+          this._showInspect(recipe.out.item);
+        });
+      } else {
+        detail.innerHTML = `<p class="cmz-empty">No recipes in this group.</p>`;
+      }
+      detailStack.appendChild(detail);
+      const projectCard = this._buildProjectCard();
+      if (projectCard) detailStack.appendChild(projectCard);
     }
-    left.appendChild(detail);
-    if (this.inspectKey) left.appendChild(this._buildInspectCard(this.inspectKey));
-    const projectCard = this._buildProjectCard();
-    if (projectCard) left.appendChild(projectCard);
+    left.appendChild(detailStack);
 
     const foot = document.createElement("div");
     foot.className = "cmz-ingredients";

@@ -5,12 +5,17 @@ import { faceTileIndex, getBlockAtlas, tileUVs } from "./textures.js";
 
 export const CHUNK = 16;
 export const WORLD_H = 40;
-/** How many chunks around the player stay loaded (radius). 3 => 7×7 — fills the view with ground. */
-export const LOAD_RADIUS = 3;
+const _mobileClient = typeof navigator !== "undefined" && (
+  (typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)")?.matches)
+  || "ontouchstart" in (typeof window !== "undefined" ? window : {})
+  || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "")
+);
+/** How many chunks around the player stay loaded (radius). Mobile uses 2 (5×5) to cut mesh cost. */
+export const LOAD_RADIUS = _mobileClient ? 2 : 3;
 /** Generate at most this many new chunks per frame while walking. */
-export const GEN_PER_FRAME = 2;
+export const GEN_PER_FRAME = _mobileClient ? 1 : 2;
 /** Build dirty chunk meshes per frame (outer ring); stand 3×3 is sync. */
-export const MESHES_PER_FRAME = 2;
+export const MESHES_PER_FRAME = _mobileClient ? 1 : 2;
 
 function hash2(x, z) {
   let n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;

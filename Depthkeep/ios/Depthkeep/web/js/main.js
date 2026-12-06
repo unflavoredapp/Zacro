@@ -19,9 +19,13 @@ unifyItemDefinitions();
 getBlockAtlas();
 
 const canvas = document.getElementById("game");
-// No AA + capped DPR keeps fill-rate down on older phones while chunks stream in
+const isCoarsePointer = window.matchMedia?.("(pointer: coarse)")?.matches
+  || "ontouchstart" in window
+  || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "");
+// Phones (esp. WKWebView) report DPR 2–3; keep fill-rate low to avoid hitching
+const PIXEL_RATIO_CAP = isCoarsePointer ? 1.0 : 1.5;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PIXEL_RATIO_CAP));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -29,9 +33,9 @@ const scene = new THREE.Scene();
 // Sky slightly distinct from fog so fading ground doesn't read as empty void
 scene.background = new THREE.Color(0x7aa7bc);
 // Soft volumetric-feel fog — near enough for forest depth, far enough that load ring holds turf
-scene.fog = new THREE.Fog(0x7a9e8e, 38, 118);
+scene.fog = new THREE.Fog(0x7a9e8e, 38, isCoarsePointer ? 96 : 118);
 
-const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.08, 130);
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.08, isCoarsePointer ? 108 : 130);
 camera.rotation.order = "YXZ";
 scene.add(camera); // required so FPS viewmodel children render
 const hemi = new THREE.HemisphereLight(0xc5d8e4, 0x4a3a28, 1.05);
@@ -80,6 +84,7 @@ const joy = {
 function resize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PIXEL_RATIO_CAP));
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
@@ -123,8 +128,14 @@ function applySky() {
   scene.background.copy(col);
   scene.fog.color.copy(fogCol);
   // Day: soft haze past mid-distance; night: closer fog for depth + mood
-  scene.fog.near = night ? 16 : 36;
-  scene.fog.far = night ? 92 : 128;
+  // Mobile: tighter fog + camera far cuts draw distance without empty voids
+  scene.fog.near = night ? (isCoarsePointer ? 14 : 16) : (isCoarsePointer ? 28 : 36);
+  scene.fog.far = night ? (isCoarsePointer ? 78 : 92) : (isCoarsePointer ? 100 : 128);
+  const nextFar = isCoarsePointer ? (night ? 90 : 108) : 130;
+  if (camera.far !== nextFar) {
+    camera.far = nextFar;
+    camera.updateProjectionMatrix();
+  }
   sun.intensity = night ? 0.02 : 1.15;
   sun.color.setHex(night ? 0x334466 : 0xffe6c4);
   moon.intensity = night ? 0.62 : 0.0;
@@ -563,10 +574,22 @@ function frame(now) {
       persist();
     }
   } else if (playing) {
+    // Menu open: keep HUD alive, skip world/AI/physics so craft UI stays smooth
     ui.update(dt);
   }
 
-  renderer.render(scene, camera);
+  // While menus are open, drop to half-rate presents — less GPU fight with DOM
+  if (playing && ui.panelOpen) {
+    if (!frame._menuSkip) {
+      frame._menuSkip = true;
+      renderer.render(scene, camera);
+    } else {
+      frame._menuSkip = false;
+    }
+  } else {
+    frame._menuSkip = false;
+    renderer.render(scene, camera);
+  }
   requestAnimationFrame(frame);
 }
 
