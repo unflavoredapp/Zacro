@@ -329,6 +329,9 @@ body.playing #action-pad { pointer-events: auto; }
   border: 1px solid var(--hud-line);
   opacity: 0;
   transition: opacity 0.2s ease;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 body.playing .joystick { opacity: 1; }
 
@@ -353,8 +356,14 @@ body.playing .joystick { opacity: 1; }
   gap: 10px;
   opacity: 0;
   transition: opacity 0.2s ease;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 body.playing #action-pad { opacity: 1; }
+#game {
+  touch-action: none;
+}
 
 .joystick {
   bottom: calc(128px + var(--safe-bottom)) !important;

@@ -71,7 +71,7 @@ let wasNight = false;
 let saveAcc = 0;
 let pointerLocked = false;
 
-const lookState = { active: false, id: null, x: 0, y: 0 };
+const lookState = { active: false, id: null, x: 0, y: 0, touch: false };
 const joy = {
   active: false,
   id: null,
@@ -80,6 +80,11 @@ const joy = {
   dx: 0,
   dy: 0,
 };
+/** Last time the player touched look/stick — used to defer chunk hitch while aiming */
+let lastInputAt = 0;
+function markInput() {
+  lastInputAt = performance.now();
+}
 
 function resize() {
   const w = window.innerWidth;
@@ -387,36 +392,61 @@ function joyReset() {
   knobEl.style.transform = "translate(0,0)";
 }
 
+const ptrOpts = { passive: false };
 joyEl.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  markInput();
   joy.active = true;
   joy.id = e.pointerId;
   const rect = joyEl.getBoundingClientRect();
   joy.ox = rect.left + rect.width / 2;
   joy.oy = rect.top + rect.height / 2;
-  joyEl.setPointerCapture(e.pointerId);
-});
+  // Snap stick to finger immediately (less “dead” first frame on iOS)
+  let dx0 = e.clientX - joy.ox;
+  let dy0 = e.clientY - joy.oy;
+  const max0 = 48;
+  const len0 = Math.hypot(dx0, dy0) || 1;
+  if (len0 > max0) {
+    dx0 = (dx0 / len0) * max0;
+    dy0 = (dy0 / len0) * max0;
+  }
+  joy.dx = dx0 / max0;
+  joy.dy = dy0 / max0;
+  knobEl.style.transform = `translate(${dx0}px,${dy0}px)`;
+  try {
+    joyEl.setPointerCapture(e.pointerId);
+  } catch {
+    /* older WebKit */
+  }
+}, ptrOpts);
 joyEl.addEventListener("pointermove", (e) => {
   if (!joy.active || e.pointerId !== joy.id) return;
+  e.preventDefault();
+  markInput();
   let dx = e.clientX - joy.ox;
   let dy = e.clientY - joy.oy;
-  const max = 42;
+  const max = 48;
   const len = Math.hypot(dx, dy) || 1;
   if (len > max) {
     dx = (dx / len) * max;
     dy = (dy / len) * max;
   }
+  // Screen up is negative dy → forward (move.z+). Right → strafe right (move.x+).
   joy.dx = dx / max;
   joy.dy = dy / max;
   knobEl.style.transform = `translate(${dx}px,${dy}px)`;
-});
+}, ptrOpts);
 joyEl.addEventListener("pointerup", joyReset);
 joyEl.addEventListener("pointercancel", joyReset);
+joyEl.addEventListener("lostpointercapture", joyReset);
 
 btnMine.addEventListener("pointerdown", (e) => {
   e.preventDefault();
+  markInput();
   player.wantMine = true;
   player.wantFire = true;
-});
+}, ptrOpts);
 btnMine.addEventListener("pointerup", () => {
   player.wantMine = false;
   player.wantFire = false;
@@ -427,43 +457,72 @@ btnMine.addEventListener("pointercancel", () => {
 });
 btnPlace.addEventListener("pointerdown", (e) => {
   e.preventDefault();
+  markInput();
   player.wantPlace = true;
-});
+}, ptrOpts);
 btnJump.addEventListener("pointerdown", (e) => {
   e.preventDefault();
+  markInput();
   player.wantJump = true;
-});
+}, ptrOpts);
 btnUse?.addEventListener("pointerdown", (e) => {
   e.preventDefault();
+  markInput();
   if (playing && !ui.panelOpen && !player.dead) ui.handleInteract();
-});
+}, ptrOpts);
 
-// Look: right-side drag on canvas / touch layer
+// Look: right-side drag — capture + preventDefault so iOS doesn't delay / gesture-steal
 function onLookStart(e) {
   if (!playing || ui.panelOpen) return;
-  if (e.target.closest?.("#joystick, #action-pad, #hotbar, #menu-rail, .sheet")) return;
+  if (e.target.closest?.("#joystick, #action-pad, #hotbar, #menu-rail, .sheet, .xp-footer")) return;
   // left half reserved for joystick on touch
   if (e.pointerType === "touch" && e.clientX < window.innerWidth * 0.42) return;
+  e.preventDefault();
+  markInput();
   lookState.active = true;
   lookState.id = e.pointerId;
+  lookState.touch = e.pointerType === "touch" || isCoarsePointer;
   lookState.x = e.clientX;
   lookState.y = e.clientY;
+  try {
+    (canvas || document.documentElement).setPointerCapture?.(e.pointerId);
+  } catch {
+    /* ignore */
+  }
 }
 function onLookMove(e) {
   if (!lookState.active || e.pointerId !== lookState.id) return;
+  e.preventDefault();
+  markInput();
   const dx = e.clientX - lookState.x;
   const dy = e.clientY - lookState.y;
   lookState.x = e.clientX;
   lookState.y = e.clientY;
-  player.lookDelta(dx, dy);
+  if (dx === 0 && dy === 0) return;
+  // Same axes as desktop pointer-lock: right/down positive → look right/down
+  player.lookDelta(dx, dy, lookState.touch);
 }
 function onLookEnd(e) {
-  if (e.pointerId === lookState.id) lookState.active = false;
+  if (e.pointerId === lookState.id) {
+    lookState.active = false;
+    lookState.id = null;
+  }
 }
-window.addEventListener("pointerdown", onLookStart);
-window.addEventListener("pointermove", onLookMove);
+window.addEventListener("pointerdown", onLookStart, ptrOpts);
+window.addEventListener("pointermove", onLookMove, ptrOpts);
 window.addEventListener("pointerup", onLookEnd);
 window.addEventListener("pointercancel", onLookEnd);
+
+// Extra iOS insurance: raw touches with preventDefault (passive:false)
+window.addEventListener(
+  "touchstart",
+  (e) => {
+    if (!playing || ui.panelOpen) return;
+    if (e.target.closest?.("#joystick, #action-pad, #hotbar, #menu-rail, .sheet")) return;
+    e.preventDefault();
+  },
+  { passive: false, capture: true }
+);
 
 let last = performance.now();
 function frame(now) {
@@ -471,7 +530,7 @@ function frame(now) {
   last = now;
 
   if (playing && !ui.panelOpen && !player.dead) {
-    // keyboard move
+    // keyboard / stick move — stick up (screen -y) → forward (+z wish via -joy.dy)
     let mx = 0;
     let mz = 0;
     if (keys.has("KeyW") || keys.has("ArrowUp")) mz += 1;
@@ -484,6 +543,9 @@ function frame(now) {
     }
     player.move.x = mx;
     player.move.z = mz;
+
+    // Apply look orientation before heavy chunk work so aiming stays snappy on iOS
+    player.syncCamera();
 
     dayTime = (dayTime + dt / 180) % 1; // ~3 min full cycle
     const night = isNight();
@@ -514,8 +576,14 @@ function frame(now) {
       if (player.tryFire(monsters)) viewmodel.pulseFire();
     }
 
-    // Stream before physics so the stand ring exists for collision
-    world.updateChunks(player.pos.x, player.pos.z, player.loadRadius?.() ?? 2);
+    // While the player is actively aiming/strafing, keep only the stand ring in sync
+    // so chunk meshing doesn't stall look/move for a frame (feels like input lag on iPhones).
+    const inputBusy = lookState.active || joy.active || performance.now() - lastInputAt < 90;
+    if (inputBusy) {
+      world.ensureRadius(player.pos.x, player.pos.z, 1, true);
+    } else {
+      world.updateChunks(player.pos.x, player.pos.z, player.loadRadius?.() ?? 2);
+    }
     player.update(dt);
     player.updateGrenades(dt, monsters);
     atmosphere.update(dt, player, world);

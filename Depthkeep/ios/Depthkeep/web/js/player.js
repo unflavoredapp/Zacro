@@ -364,10 +364,18 @@ export class Player {
     this.camera.quaternion.copy(q);
   }
 
-  lookDelta(dx, dy) {
-    this.yaw -= dx * 0.005;
-    this.pitch -= dy * 0.004;
+  /**
+   * Screen-space look: finger/mouse right & down are positive.
+   * yaw/pitch subtract so swipe-right looks right, swipe-up looks up (FPS standard).
+   * syncCamera runs immediately so WKWebView touch isn't a frame behind chunk work.
+   */
+  lookDelta(dx, dy, touch = false) {
+    const sx = touch ? 0.0072 : 0.005;
+    const sy = touch ? 0.0058 : 0.004;
+    this.yaw -= dx * sx;
+    this.pitch -= dy * sy;
     this.pitch = Math.max(-1.4, Math.min(1.4, this.pitch));
+    this.syncCamera();
   }
 
   collide(nx, ny, nz) {
