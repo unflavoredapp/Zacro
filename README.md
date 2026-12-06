@@ -1,33 +1,27 @@
-# Zacro
+# Zacro — OpenRealm
 
-Home of **MYTHRA** (Depthkeep) and the **OpenRealm** Godot multiplayer client.
+**OpenRealm** Godot 4 multiplayer client (RotMG-style bullet hell) with authoritative .NET server and in-engine map editor.
 
-## OpenRealm (Godot)
-
-RotMG-style multiplayer client built on [LastLight](https://github.com/seand88/lastlight)’s Godot + LiteNetLib stack, with OpenRealm-inspired game data and an optional legacy WebSocket protocol bridge.
+## Run
 
 ```bash
-# Terminal 1 — game server
+# Terminal 1 — game server (UDP :5000)
 dotnet run --project OpenRealm/LastLight.Server/LastLight.Server.csproj
 
-# Terminal 2 — open in Godot 4 .NET
-# OpenRealm/godot-client/project.godot
+# Terminal 2 — Godot 4 .NET
+# Open OpenRealm/godot-client/project.godot → Play
 ```
+
+Main menu: **Play** (connect) or **Map Editor** (paint tiles / spawns / portals).
+
+## Layout
+
+| Path | Role |
+|------|------|
+| `OpenRealm/godot-client/` | Godot 4 C# client |
+| `OpenRealm/LastLight.Server/` | Authoritative UDP game server |
+| `OpenRealm/LastLight.Common/` | Shared packets, world gen, game data |
+| `OpenRealm/godot-client/Data/` | Classes, items, enemies, rooms, maps |
+| `OpenRealm/godot-client/scenes/MapEditor.tscn` | Map editor |
 
 Details: [OpenRealm/README.md](OpenRealm/README.md)
-
-## MYTHRA / Depthkeep (web + iOS)
-
-```bash
-cd Depthkeep/web
-npm start
-```
-
-Open `http://127.0.0.1:8765`.
-
-```bash
-bash Depthkeep/ios/sync-web.sh
-open Depthkeep/ios/Depthkeep.xcodeproj
-```
-
-Or use `./scripts/generate-xcode.sh` / `./scripts/package-ipa.sh` when packaging an unsigned IPA via CI.
