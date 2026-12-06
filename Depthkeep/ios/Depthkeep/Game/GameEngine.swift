@@ -48,22 +48,22 @@ final class GameEngine: ObservableObject {
         scene.rootNode.addChildNode(chunkRoot)
         scene.rootNode.addChildNode(entityRoot)
         scene.background.contents = UIColor(rgb: 0x87b5d9)
-        scene.fogStartDistance = 28
-        scene.fogEndDistance = 55
+        scene.fogStartDistance = CGFloat(28)
+        scene.fogEndDistance = CGFloat(55)
         scene.fogColor = UIColor(rgb: 0x87b5d9)
 
         let sun = SCNLight()
         sun.type = .directional
         sun.castsShadow = false
-        sun.intensity = 900
+        sun.intensity = CGFloat(900)
         sun.color = UIColor(white: 1, alpha: 1)
         sunLight.light = sun
-        sunLight.eulerAngles = SCNVector3(-0.9, 0.4, 0)
+        sunLight.eulerAngles = SCNVector3(Float(-0.9), Float(0.4), Float(0))
         scene.rootNode.addChildNode(sunLight)
 
         let amb = SCNLight()
         amb.type = .ambient
-        amb.intensity = 400
+        amb.intensity = CGFloat(400)
         amb.color = UIColor(rgb: 0xb0c4de)
         ambientLight.light = amb
         scene.rootNode.addChildNode(ambientLight)
@@ -119,15 +119,15 @@ final class GameEngine: ObservableObject {
         // Day cycle brightness
         let sunHeight = sin((dayTime - 0.25) * 2 * .pi)
         let dayAmt = max(0, sunHeight)
-        sunLight.light?.intensity = 200 + dayAmt * 900
-        ambientLight.light?.intensity = 120 + dayAmt * 380
+        sunLight.light?.intensity = CGFloat(200 + dayAmt * 900)
+        ambientLight.light?.intensity = CGFloat(120 + dayAmt * 380)
         let skyDay = UIColor(rgb: 0x87b5d9)
         let skyNight = UIColor(rgb: 0x0b1020)
         let t = CGFloat(1 - dayAmt)
         let sky = blend(skyDay, skyNight, t)
         scene.background.contents = sky
         scene.fogColor = sky
-        sunLight.eulerAngles = SCNVector3(Float(-0.4 - dayAmt), Float(dayTime * 6), 0)
+        sunLight.eulerAngles = SCNVector3(Float(-0.4 - dayAmt), Float(dayTime * 6), Float(0))
     }
 
     private func blend(_ a: UIColor, _ b: UIColor, _ t: CGFloat) -> UIColor {

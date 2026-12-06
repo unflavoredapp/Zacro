@@ -19,7 +19,7 @@ struct GameSceneView: UIViewRepresentable {
         cam.camera = SCNCamera()
         cam.camera?.zNear = 0.05
         cam.camera?.zFar = 80
-        cam.camera?.fieldOfView = 70
+        cam.camera?.fieldOfView = CGFloat(70)
         engine.scene.rootNode.addChildNode(cam)
         context.coordinator.cameraNode = cam
         view.pointOfView = cam
