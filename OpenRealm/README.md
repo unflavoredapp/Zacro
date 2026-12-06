@@ -70,6 +70,29 @@ Copy the same JSON into `LastLight.Common/Data/` so the server stays in sync.
 - **Default play path:** LastLight LiteNetLib UDP (client ↔ `LastLight.Server`)
 - **Optional:** `protocol/` documents the legacy OpenRealm binary WebSocket frames for a future bridge to a Java OpenRealm game server
 
+## Deploy server (VPS)
+
+```bash
+# From repo root — needs SSH access to the VPS
+export OPENREALM_VPS_HOST=YOUR.VPS.IP
+export OPENREALM_VPS_USER=ubuntu          # or root
+export OPENREALM_SSH_KEY=~/.ssh/id_ed25519  # optional
+
+chmod +x OpenRealm/deploy/*.sh
+./OpenRealm/deploy/deploy-remote.sh
+```
+
+That publishes the .NET server, rsyncs it to the VPS, installs a systemd unit
+`openrealm-server`, and listens on **UDP 5000**. Open that port in the firewall.
+
+Docker alternative on the VPS:
+
+```bash
+cd OpenRealm
+docker build -t openrealm-server .
+docker run -d --name openrealm-server --restart unless-stopped -p 5000:5000/udp openrealm-server
+```
+
 ## Legal
 
 See [ATTRIBUTION.md](ATTRIBUTION.md). OpenRealm proprietary assets/code are not included.
