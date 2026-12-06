@@ -31,34 +31,22 @@ function slugFromPath(filePath) {
   return slug;
 }
 
-/**
- * Host forms (one DNS label so *.unlicense.cc works):
- *   readme-md-a1b2c3d4e5.unlicense.cc
- * Also accepts nested form if they set broader DNS:
- *   readme-md.a1b2c3d4e5.unlicense.cc
- */
+/** Host is only the 4-hex id: xxxx.unlicense.cc */
 function parseFileHost(hostHeader = "") {
   const host = String(hostHeader).split(":")[0].toLowerCase();
   const domain = FILE_DOMAIN.replace(/\./g, "\\.");
 
-  // slug-xxxx.domain  (xxxx = 4 hex)
-  let m = host.match(new RegExp(`^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)-([0-9a-f]{4})\\.${domain}$`));
-  if (m) return { slug: m[1], id: m[2] };
+  let m = host.match(new RegExp(`^([0-9a-f]{4})\\.${domain}$`));
+  if (m) return m[1];
 
-  // slug.xxxx.domain
-  m = host.match(new RegExp(`^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\\.([0-9a-f]{4})\\.${domain}$`));
-  if (m) return { slug: m[1], id: m[2] };
-
-  // local: slug-xxxx.localhost
-  m = host.match(/^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)-([0-9a-f]{4})\.localhost$/);
-  if (m) return { slug: m[1], id: m[2] };
+  m = host.match(/^([0-9a-f]{4})\.localhost$/);
+  if (m) return m[1];
 
   return null;
 }
 
-function publicFileHost(slug, id) {
-  // Single label for wildcard *.unlicense.cc
-  return `${slug}-${id}.${FILE_DOMAIN}`;
+function publicFileHost(id) {
+  return `${id}.${FILE_DOMAIN}`;
 }
 
 async function ensureFileId(repo, filePath) {
@@ -152,7 +140,7 @@ function fileLandingPage({ id, slug, repo, filePath, host }) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${escapeHtml(slug)}-${escapeHtml(id)} — ${escapeHtml(filePath)}</title>
+  <title>${escapeHtml(id)}.${escapeHtml(FILE_DOMAIN)} — ${escapeHtml(filePath)}</title>
   <style>
     :root { color-scheme: light; font-family: "IBM Plex Sans", system-ui, sans-serif; }
     body { margin: 0; background: #e7edf2; color: #0e1620; }
@@ -170,6 +158,7 @@ function fileLandingPage({ id, slug, repo, filePath, host }) {
     <h1>${escapeHtml(filePath)}</h1>
     <div class="card">
       <p><strong>Repo</strong> · ${escapeHtml(USER)}/${escapeHtml(repo)}</p>
+      <p><strong>File</strong> · ${escapeHtml(slug || path.basename(filePath))}</p>
       <p><strong>Id</strong> · ${escapeHtml(id)}</p>
       <p>
         <a href="${rawPath}">View raw</a>
@@ -184,14 +173,14 @@ function fileLandingPage({ id, slug, repo, filePath, host }) {
 
 app.use(async (req, res, next) => {
   try {
-    const parsed = parseFileHost(req.headers.host || "");
-    if (!parsed) return next();
-    const row = await lookupId(parsed.id);
+    const id = parseFileHost(req.headers.host || "");
+    if (!id) return next();
+    const row = await lookupId(id);
     if (!row) {
-      res.status(404).type("html").send(`<h1>Unknown ${escapeHtml(parsed.slug)}-${escapeHtml(parsed.id)}</h1>`);
+      res.status(404).type("html").send(`<h1>Unknown ${escapeHtml(id)}.${escapeHtml(FILE_DOMAIN)}</h1>`);
       return;
     }
-    const host = publicFileHost(row.slug || parsed.slug, row.id);
+    const host = publicFileHost(row.id);
     if (req.path === "/raw" || req.path === "/raw/") {
       const { buf, contentType } = await fetchRaw(row.repo, row.path);
       res.setHeader("Content-Type", contentType);
@@ -202,7 +191,7 @@ app.use(async (req, res, next) => {
     res.status(200).type("html").send(
       fileLandingPage({
         id: row.id,
-        slug: row.slug || parsed.slug,
+        slug: row.slug,
         repo: row.repo,
         filePath: row.path,
         host,
@@ -217,7 +206,7 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     domain: FILE_DOMAIN,
-    pattern: `{filename}-{xxxx}.${FILE_DOMAIN}`,
+    pattern: `{xxxx}.${FILE_DOMAIN}`,
     idFormat: "4 hex chars [0-9a-f]",
   });
 });
@@ -231,13 +220,13 @@ app.get("/api/file-id", async (req, res, next) => {
       return;
     }
     const { id, slug } = await ensureFileId(repo, filePath);
-    const host = publicFileHost(slug, id);
+    const host = publicFileHost(id);
     res.json({
       id,
       slug,
       host,
       url: `https://${host}`,
-      localUrl: `/f/${slug}/${id}`,
+      localUrl: `/f/${id}`,
       repo,
       path: filePath,
     });
@@ -246,22 +235,25 @@ app.get("/api/file-id", async (req, res, next) => {
   }
 });
 
-app.get("/f/:slug/:id", async (req, res, next) => {
+app.get("/f/:id", async (req, res, next) => {
   try {
     const id = String(req.params.id || "").toLowerCase();
-    const slug = String(req.params.slug || "").toLowerCase();
+    if (!/^[0-9a-f]{4}$/.test(id)) {
+      res.status(404).type("html").send("<h1>Not found</h1>");
+      return;
+    }
     const row = await lookupId(id);
     if (!row) {
-      res.status(404).type("html").send(`<h1>Unknown ${escapeHtml(slug)}-${escapeHtml(id)}</h1>`);
+      res.status(404).type("html").send(`<h1>Unknown ${escapeHtml(id)}.${escapeHtml(FILE_DOMAIN)}</h1>`);
       return;
     }
     res.status(200).type("html").send(
       fileLandingPage({
         id: row.id,
-        slug: row.slug || slug,
+        slug: row.slug,
         repo: row.repo,
         filePath: row.path,
-        host: publicFileHost(row.slug || slug, row.id),
+        host: publicFileHost(row.id),
       })
     );
   } catch (err) {
@@ -295,5 +287,5 @@ app.use((err, _req, res, _next) => {
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Forge on http://127.0.0.1:${PORT}`);
-  console.log(`Hosts: {filename}-{xxxx}.${FILE_DOMAIN}  (4 hex) → DNS *.${FILE_DOMAIN}`);
+  console.log(`Hosts: {xxxx}.${FILE_DOMAIN}  (4 hex) → DNS *.${FILE_DOMAIN}`);
 });
