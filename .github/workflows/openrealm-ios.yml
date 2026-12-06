@@ -1,0 +1,97 @@
+name: OpenRealm iOS
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "OpenRealm/godot-client/**"
+      - "OpenRealm/LastLight.Common/**"
+      - ".github/workflows/openrealm-ios.yml"
+
+env:
+  GODOT_VERSION: "4.3-stable"
+
+jobs:
+  export-ios:
+    name: Export iOS IPA
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/Library/Application Support/Godot/export_templates
+          key: godot-dotnet-${{ env.GODOT_VERSION }}-macos
+
+      - name: Download Godot 4.3 .NET + iOS templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/godot" "$HOME/Library/Application Support/Godot/export_templates"
+          cd /tmp
+          curl -fsSL -o godot.zip \
+            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_mono_macos.universal.zip"
+          unzip -qo godot.zip -d "$HOME/godot"
+          # Locate binary
+          GODOT_APP="$(find "$HOME/godot" -name 'Godot*.app' -maxdepth 3 | head -1)"
+          echo "Godot app: $GODOT_APP"
+          curl -fsSL -o templates.tpz \
+            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_mono_export_templates.tpz"
+          # tpz is a zip of templates
+          mkdir -p /tmp/templates && unzip -qo templates.tpz -d /tmp/templates
+          # Expected folder name: 4.3.stable.mono
+          TEMPLATE_DIR="$HOME/Library/Application Support/Godot/export_templates/4.3.stable.mono"
+          mkdir -p "$TEMPLATE_DIR"
+          if [[ -d /tmp/templates/templates ]]; then
+            cp -R /tmp/templates/templates/* "$TEMPLATE_DIR/"
+          else
+            cp -R /tmp/templates/* "$TEMPLATE_DIR/" || true
+          fi
+          ls -la "$TEMPLATE_DIR" | head
+
+      - name: Build C# assemblies
+        run: |
+          dotnet build OpenRealm/godot-client/LastLight.GodotClient.csproj -c Release
+
+      - name: Export iOS (unsigned / project)
+        id: export
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          GODOT_BIN="$(find "$HOME/godot" -type f -path '*/Contents/MacOS/Godot*' | head -1)"
+          if [[ -z "$GODOT_BIN" ]]; then
+            GODOT_BIN="$(find "$HOME/godot" -type f -name 'Godot*' | head -1)"
+          fi
+          echo "Using $GODOT_BIN"
+          chmod +x "$GODOT_BIN" || true
+          mkdir -p OpenRealm/build/ios
+          # Prefer Xcode project export if IPA signing isn't configured
+          "$GODOT_BIN" --headless --path OpenRealm/godot-client --import || true
+          "$GODOT_BIN" --headless --path OpenRealm/godot-client \
+            --export-release "iOS" "$PWD/OpenRealm/build/ios/OpenRealm.ipa"
+
+      - name: Upload IPA artifact
+        if: steps.export.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: openrealm-ios
+          path: OpenRealm/build/ios/**
+          if-no-files-found: warn
+
+      - name: Note on export failure
+        if: steps.export.outcome != 'success'
+        run: |
+          echo "::warning::Godot iOS export needs Apple team ID / signing in export_presets.cfg for a full IPA."
+          echo "Mobile touch controls and export preset are still in-tree; export locally with Godot .NET + Xcode."
+          # Don't fail the PR solely on unsigned CI export — C# build above is required.
+          exit 0

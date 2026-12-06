@@ -1,8 +1,8 @@
 # Zacro — OpenRealm
 
-**OpenRealm** Godot 4 multiplayer client (RotMG-style bullet hell) with authoritative .NET server and in-engine map editor.
+**OpenRealm** Godot 4 multiplayer client (RotMG-style bullet hell) for desktop and **iOS**, with authoritative .NET server and map editor.
 
-## Run
+## Run (desktop)
 
 ```bash
 # Terminal 1 — game server (UDP :5000)
@@ -12,16 +12,14 @@ dotnet run --project OpenRealm/LastLight.Server/LastLight.Server.csproj
 # Open OpenRealm/godot-client/project.godot → Play
 ```
 
-Main menu: **Play** (connect) or **Map Editor** (paint tiles / spawns / portals).
+## iOS
 
-## Layout
+Export from Godot 4 .NET with the included **iOS** preset (`OpenRealm/godot-client/export_presets.cfg`), or:
 
-| Path | Role |
-|------|------|
-| `OpenRealm/godot-client/` | Godot 4 C# client |
-| `OpenRealm/LastLight.Server/` | Authoritative UDP game server |
-| `OpenRealm/LastLight.Common/` | Shared packets, world gen, game data |
-| `OpenRealm/godot-client/Data/` | Classes, items, enemies, rooms, maps |
-| `OpenRealm/godot-client/scenes/MapEditor.tscn` | Map editor |
+```bash
+./OpenRealm/scripts/export-ios.sh
+```
+
+Twin-stick touch controls are built in. Point the client at your VPS host (UDP 5000).
 
 Details: [OpenRealm/README.md](OpenRealm/README.md)

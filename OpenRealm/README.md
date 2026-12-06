@@ -70,6 +70,26 @@ Copy the same JSON into `LastLight.Common/Data/` so the server stays in sync.
 - **Default play path:** LastLight LiteNetLib UDP (client ↔ `LastLight.Server`)
 - **Optional:** `protocol/` documents the legacy OpenRealm binary WebSocket frames for a future bridge to a Java OpenRealm game server
 
+## iOS (Godot mobile)
+
+OpenRealm runs on iPhone/iPad via Godot’s iOS export (landscape, twin-stick touch).
+
+1. Install **Godot 4.3+ .NET** and iOS export templates  
+2. Open `godot-client/project.godot`  
+3. **Project → Export → iOS** (preset included: `export_presets.cfg`)  
+4. Set your Apple Team ID / signing, then export to Xcode or IPA  
+
+Or:
+
+```bash
+export GODOT=/path/to/Godot
+./OpenRealm/scripts/export-ios.sh
+```
+
+CI workflow `OpenRealm iOS` attempts a headless export on macOS (artifact when signing is configured).
+
+Touch: left stick move · right stick aim/fire · **ENTER** near portals.
+
 ## Deploy server (VPS)
 
 ```bash
