@@ -10,6 +10,7 @@ public partial class Main : Node
 	private World _world = null!;
 	private HUD _hud = null!;
 	private MainMenu _mainMenu = null!;
+	private TouchControls _touch = null!;
 	private Dictionary<int, Player> _players = new();
 	private int _localPlayerId = -1;
 	private int _inputSequenceNumber = 0;
@@ -44,6 +45,9 @@ public partial class Main : Node
 		_mainMenu.Name = "MainMenu";
 		AddChild(_mainMenu);
 		_mainMenu.PlayRequested += OnPlayRequested;
+
+		_touch = new TouchControls { Name = "TouchControls" };
+		AddChild(_touch);
 
 		// Entities Container
 		_entities = new Node2D();
@@ -102,6 +106,10 @@ public partial class Main : Node
 		if (Input.IsKeyPressed(Key.A)) inputDir.X -= 1;
 		if (Input.IsKeyPressed(Key.D)) inputDir.X += 1;
 
+		// Mobile twin-stick (left stick)
+		if (_touch.Visible && _touch.MoveVector.LengthSquared() > 0.01f)
+			inputDir = _touch.MoveVector;
+
 		if (inputDir.LengthSquared() > 0)
 			inputDir = inputDir.Normalized();
 
@@ -128,11 +136,19 @@ public partial class Main : Node
 	private void HandleShooting(float dt)
 	{
 		_shootTimer += dt;
-		if (Input.IsMouseButtonPressed(MouseButton.Left) && _shootTimer >= _shootInterval)
+		var player = _players[_localPlayerId];
+
+		bool wantFire = Input.IsMouseButtonPressed(MouseButton.Left)
+			|| (_touch.Visible && _touch.IsFiring);
+		Godot.Vector2 dir = Godot.Vector2.Zero;
+		if (_touch.Visible && _touch.IsFiring)
+			dir = _touch.AimVector.Normalized();
+		else if (Input.IsMouseButtonPressed(MouseButton.Left))
+			dir = (player.GetGlobalMousePosition() - player.GlobalPosition).Normalized();
+
+		if (wantFire && dir != Godot.Vector2.Zero && _shootTimer >= _shootInterval)
 		{
 			_shootTimer = 0f;
-			var mousePos = _players[_localPlayerId].GetGlobalMousePosition();
-			var dir = (mousePos - _players[_localPlayerId].GlobalPosition).Normalized();
 			_networking.SendPacket(new FireRequest 
 			{ 
 				BulletId = 0, // Server handles IDs
@@ -140,11 +156,22 @@ public partial class Main : Node
 			}, LiteNetLib.DeliveryMethod.ReliableOrdered);
 		}
 
-		if (Input.IsActionJustPressed("ui_accept")) // Space by default
+		bool nearPortal = false;
+		foreach (var portal in _portals.Values)
+		{
+			if (portal.GlobalPosition.DistanceTo(player.GlobalPosition) < 60)
+			{
+				nearPortal = true;
+				break;
+			}
+		}
+		_touch.SetPortalHintVisible(nearPortal);
+
+		if (Input.IsActionJustPressed("ui_accept") || _touch.ConsumePortalPress())
 		{
 			foreach (var portal in _portals.Values)
 			{
-				if (portal.GlobalPosition.DistanceTo(_players[_localPlayerId].GlobalPosition) < 60)
+				if (portal.GlobalPosition.DistanceTo(player.GlobalPosition) < 60)
 				{
 					_networking.SendPacket(new PortalUseRequest { PortalId = portal.PortalId }, LiteNetLib.DeliveryMethod.ReliableOrdered);
 					break;
@@ -159,6 +186,7 @@ public partial class Main : Node
 		if (success)
 		{
 			_hud.Visible = true;
+			_touch.SetGameplayActive(true);
 			_localPlayerId = playerId;
 			SpawnPlayer(playerId, true);
 		}
@@ -362,6 +390,7 @@ public partial class Main : Node
 	{
 		GD.Print($"Disconnected: {reason}");
 		_hud.Visible = false;
+		_touch.SetGameplayActive(false);
 		_mainMenu.ShowError($"Disconnected: {reason}");
 		
 		_players.Clear();
