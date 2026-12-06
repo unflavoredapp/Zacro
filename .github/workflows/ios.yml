@@ -27,8 +27,14 @@ jobs:
       - name: Serve & fetch
         run: |
           node server.js &
-          sleep 1
-          curl -fsS "http://127.0.0.1:8765/" | grep -q "DEPTHKEEP"
+          for i in $(seq 1 30); do
+            if curl -fsS "http://127.0.0.1:8765/" >/tmp/depthkeep-index.html 2>/dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+          test -s /tmp/depthkeep-index.html
+          grep -q "DEPTHKEEP" /tmp/depthkeep-index.html
           curl -fsS "http://127.0.0.1:8765/js/main.js" | grep -q "Game"
           curl -fsS "http://127.0.0.1:8765/vendor/three.module.js" | head -c 32 | grep -q .
           echo "Web smoke OK"
