@@ -42,15 +42,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Quick web asset check
+      - name: Verify native Swift sources
         run: |
-          test -f Depthkeep/web/index.html
-          grep -q "MYTHRA" Depthkeep/web/index.html
-          test -f Depthkeep/web/vendor/three/three.module.js
-          test -f Depthkeep/web/js/main.js
-          test -f Depthkeep/web/js/construction-projects.js
-          test -f Depthkeep/web/js/leveling.js
-          test -f Depthkeep/web/js/fx.js
+          test -f Depthkeep/ios/Depthkeep.xcodeproj/project.pbxproj
+          test -f Depthkeep/ios/Depthkeep/DepthkeepApp.swift
+          test -f Depthkeep/ios/Depthkeep/ContentView.swift
+          test -f Depthkeep/ios/Depthkeep/Game/Blocks.swift
+          test -f Depthkeep/ios/Depthkeep/Game/World.swift
+          test -f Depthkeep/ios/Depthkeep/Game/Player.swift
+          test -f Depthkeep/ios/Depthkeep/Game/Zombies.swift
+          test -f Depthkeep/ios/Depthkeep/Game/GameEngine.swift
+          test -f Depthkeep/ios/Depthkeep/Game/GameSceneView.swift
+          test -f Depthkeep/ios/Depthkeep/UI/HUDView.swift
+          test -f Depthkeep/ios/Depthkeep/UI/TouchControls.swift
+          test -f Depthkeep/ios/Depthkeep/UI/CraftSheet.swift
+          ! test -f Depthkeep/ios/Depthkeep/GameWebView.swift
+          grep -q "World.swift in Sources" Depthkeep/ios/Depthkeep.xcodeproj/project.pbxproj
+          grep -q "GameEngine.swift in Sources" Depthkeep/ios/Depthkeep.xcodeproj/project.pbxproj
 
       - name: Select Xcode
         run: |
@@ -62,14 +70,6 @@ jobs:
             sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
           fi
           xcodebuild -version
-
-      - name: Sync web into iOS bundle
-        run: |
-          chmod +x scripts/*.sh Depthkeep/ios/sync-web.sh
-          ./scripts/sync-web-to-ios.sh
-          test -f Depthkeep/ios/Depthkeep.xcodeproj/project.pbxproj
-          test -f Depthkeep/ios/Depthkeep/web/index.html
-          test -f Depthkeep/ios/Depthkeep/web/js/fx.js
 
       - name: Import signing (optional)
         id: signing

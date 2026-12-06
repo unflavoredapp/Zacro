@@ -8,18 +8,36 @@
 
 /* Begin PBXBuildFile section */
 		A10000000000000000000001 /* DepthkeepApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* DepthkeepApp.swift */; };
-		A10000000000000000000002 /* GameWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* GameWebView.swift */; };
+		A10000000000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* ContentView.swift */; };
 		A10000000000000000000003 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* Assets.xcassets */; };
-		A10000000000000000000004 /* web in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004 /* web */; };
+		A10000000000000000000010 /* Blocks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000010 /* Blocks.swift */; };
+		A10000000000000000000011 /* Noise.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000011 /* Noise.swift */; };
+		A10000000000000000000012 /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000012 /* World.swift */; };
+		A10000000000000000000013 /* Player.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000013 /* Player.swift */; };
+		A10000000000000000000014 /* Zombies.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000014 /* Zombies.swift */; };
+		A10000000000000000000015 /* GameEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000015 /* GameEngine.swift */; };
+		A10000000000000000000016 /* GameSceneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000016 /* GameSceneView.swift */; };
+		A10000000000000000000020 /* HUDView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000020 /* HUDView.swift */; };
+		A10000000000000000000021 /* TouchControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000021 /* TouchControls.swift */; };
+		A10000000000000000000022 /* CraftSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000022 /* CraftSheet.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		A20000000000000000000001 /* DepthkeepApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DepthkeepApp.swift; sourceTree = "<group>"; };
-		A20000000000000000000002 /* GameWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameWebView.swift; sourceTree = "<group>"; };
+		A20000000000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A20000000000000000000003 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		A20000000000000000000004 /* web */ = {isa = PBXFileReference; lastKnownFileType = folder; name = web; path = web; sourceTree = "<group>"; };
 		A20000000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A20000000000000000000006 /* Depthkeep.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Depthkeep.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000000000000000000010 /* Blocks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Blocks.swift; sourceTree = "<group>"; };
+		A20000000000000000000011 /* Noise.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Noise.swift; sourceTree = "<group>"; };
+		A20000000000000000000012 /* World.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = World.swift; sourceTree = "<group>"; };
+		A20000000000000000000013 /* Player.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Player.swift; sourceTree = "<group>"; };
+		A20000000000000000000014 /* Zombies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Zombies.swift; sourceTree = "<group>"; };
+		A20000000000000000000015 /* GameEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameEngine.swift; sourceTree = "<group>"; };
+		A20000000000000000000016 /* GameSceneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameSceneView.swift; sourceTree = "<group>"; };
+		A20000000000000000000020 /* HUDView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HUDView.swift; sourceTree = "<group>"; };
+		A20000000000000000000021 /* TouchControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchControls.swift; sourceTree = "<group>"; };
+		A20000000000000000000022 /* CraftSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CraftSheet.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -45,9 +63,10 @@
 			isa = PBXGroup;
 			children = (
 				A20000000000000000000001 /* DepthkeepApp.swift */,
-				A20000000000000000000002 /* GameWebView.swift */,
+				A20000000000000000000002 /* ContentView.swift */,
+				A40000000000000000000010 /* Game */,
+				A40000000000000000000020 /* UI */,
 				A20000000000000000000003 /* Assets.xcassets */,
-				A20000000000000000000004 /* web */,
 				A20000000000000000000005 /* Info.plist */,
 			);
 			path = Depthkeep;
@@ -59,6 +78,30 @@
 				A20000000000000000000006 /* Depthkeep.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		A40000000000000000000010 /* Game */ = {
+			isa = PBXGroup;
+			children = (
+				A20000000000000000000010 /* Blocks.swift */,
+				A20000000000000000000011 /* Noise.swift */,
+				A20000000000000000000012 /* World.swift */,
+				A20000000000000000000013 /* Player.swift */,
+				A20000000000000000000014 /* Zombies.swift */,
+				A20000000000000000000015 /* GameEngine.swift */,
+				A20000000000000000000016 /* GameSceneView.swift */,
+			);
+			path = Game;
+			sourceTree = "<group>";
+		};
+		A40000000000000000000020 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				A20000000000000000000020 /* HUDView.swift */,
+				A20000000000000000000021 /* TouchControls.swift */,
+				A20000000000000000000022 /* CraftSheet.swift */,
+			);
+			path = UI;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -120,7 +163,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000003 /* Assets.xcassets in Resources */,
-				A10000000000000000000004 /* web in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -132,7 +174,17 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000001 /* DepthkeepApp.swift in Sources */,
-				A10000000000000000000002 /* GameWebView.swift in Sources */,
+				A10000000000000000000002 /* ContentView.swift in Sources */,
+				A10000000000000000000010 /* Blocks.swift in Sources */,
+				A10000000000000000000011 /* Noise.swift in Sources */,
+				A10000000000000000000012 /* World.swift in Sources */,
+				A10000000000000000000013 /* Player.swift in Sources */,
+				A10000000000000000000014 /* Zombies.swift in Sources */,
+				A10000000000000000000015 /* GameEngine.swift in Sources */,
+				A10000000000000000000016 /* GameSceneView.swift in Sources */,
+				A10000000000000000000020 /* HUDView.swift in Sources */,
+				A10000000000000000000021 /* TouchControls.swift in Sources */,
+				A10000000000000000000022 /* CraftSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
