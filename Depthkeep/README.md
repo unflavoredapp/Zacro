@@ -21,6 +21,10 @@ Open `ios/Depthkeep.xcodeproj` in Xcode, pick a team, Run — or use GitHub Acti
 
 Landscape, iOS 16+. Touch stick + look-drag + DIG / USE / ATK / JMP.
 
+Bundle ID: `games.depthkeep.app`. App icon is the voxel keep mark in `Assets.xcassets/AppIcon.appiconset`.
+
+CI refuses empty IPAs (must contain `Payload/Depthkeep.app/Depthkeep` + `Info.plist`) so sideload tools like zsign can find the binary.
+
 Progress auto-saves to Documents (`depthkeep-save.json`).
 
 ## Web reference (smoke / desktop)
