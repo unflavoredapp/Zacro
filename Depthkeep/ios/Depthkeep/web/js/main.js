@@ -171,90 +171,60 @@ function startNew() {
       player.pitch = world.spawn.pitch ?? -0.08;
       player.syncCamera();
       player.applyGameMode(modeId);
+      player.level = 1;
+      player.xp = 0;
+      player._exploreBands = new Set();
+      player._pendingLevelUps = 0;
+      player._applyLevelStats?.();
+      player._syncStorageCapacity?.();
       player.inventory = emptyInventory();
-      Object.assign(player.inventory, {
-        dirt: 12,
-        wood: 16,
-        plank: 32,
-        stone: 32,
-        coal: 16,
-        iron: 16,
-        gold: 4,
-        brick: 24,
-        plaster: 12,
-        stick: 24,
-        glass: 16,
-        // Start basic — progress through firearms & BloodStone by mining farther/deeper
-        pick_wood: 1,
-        axe: 1,
-        compass: 1,
-        pistol: 1,
-        ammo: mode.forceDragon ? 120 : 60,
-        lantern: 4,
-        chair: 2,
-        table: 1,
-        brick: 32,
-        loot: 2,
-      });
-      // Sample build blocks for fortifying
-      const sampleKeys = Object.keys(ITEMS).filter((k) => ITEMS[k].catalog && ITEMS[k].place && ITEMS[k].category === "walls");
-      for (let i = 0; i < Math.min(40, sampleKeys.length); i += 3) {
-        const k = sampleKeys[i];
-        player.inventory[k] = (player.inventory[k] || 0) + (mode.infiniteItems ? 64 : 12);
-      }
-      player.toolBar = ["pick_wood", "axe", "pistol", "compass", "workbench_oak", null, null, null, null, null];
-      player.blockBar = [
-        "timber_support_oak",
-        "mine_ladder_oak",
-        "tent_canvas",
-        "firepit_granite",
-        "generator_steel",
-        "railing_oak",
-        "brick",
-        "lantern",
-        "door",
-        "loot",
-      ].map((k) => (k && ITEMS[k] ? k : null));
       if (mode.infiniteItems) {
-        player.toolBar = ["pick_bloodstone", "axe_bloodstone", "rifle", "laser_rifle", "compass", "grenade", null, null, null, null].map(
-          (k) => (k && ITEMS[k] ? k : null)
-        );
         for (const k of Object.keys(ITEMS)) {
           if (ITEMS[k].place || ITEMS[k].tool) player.inventory[k] = ITEMS[k].stack || 64;
         }
+        player.toolBar = ["pick_bloodstone", "axe_bloodstone", "rifle", "laser_rifle", "compass", "grenade", null, null, null, null].map(
+          (k) => (k && ITEMS[k] ? k : null)
+        );
+        player.blockBar = [
+          "timber_support_oak",
+          "mine_ladder_oak",
+          "tent_canvas",
+          "firepit_granite",
+          "generator_steel",
+          "railing_oak",
+          "brick",
+          "lantern",
+          "door",
+          "loot",
+        ].map((k) => (k && ITEMS[k] ? k : null));
         player.clips = { pistol: 99, shotgun: 99, rifle: 99, smg: 99, lmg: 99, bolt_rifle: 99, laser_rifle: 99 };
       } else {
+        // Lv1 pack — fills starter storage; craft/mine to grow
+        Object.assign(player.inventory, {
+          dirt: 8,
+          wood: 8,
+          plank: 8,
+          stone: 8,
+          iron: 4,
+          brick: 8,
+          pick_wood: 1,
+          axe: 1,
+          pistol: 1,
+          ammo: mode.forceDragon ? 48 : 32,
+        });
+        player.toolBar = ["pick_wood", "axe", "pistol", "compass", null, null, null, null, null, null];
+        player.blockBar = ["brick", "dirt", "stone", "wood", "plank", "iron", null, null, null, null];
         player.clips = { pistol: 12, shotgun: 0, rifle: 0, smg: 0, lmg: 0, bolt_rifle: 0, laser_rifle: 0 };
       }
       console.info(
         `[MYTHRA] mode=${mode.id} · catalog: ${CATALOG_STATS.blocks} blocks · ${CATALOG_STATS.shapes || "?"} shapes · ${CATALOG_STATS.materials} materials · biomes + projects`
       );
       projects.load([]);
-      // Sample bunker + camp kit so the new systems are immediately placeable
-      for (const k of [
-        "timber_support_oak",
-        "mine_ladder_oak",
-        "air_duct_steel",
-        "rail_track_iron",
-        "firepit_granite",
-        "tent_canvas",
-        "workbench_oak",
-        "generator_steel",
-        "railing_oak",
-        "fern",
-      ]) {
-        if (ITEMS[k]) player.inventory[k] = (player.inventory[k] || 0) + 8;
-      }
       player.activeRow = "tools";
       player.selected = 0;
       player.energy = 100;
       player.nightsSurvived = 0;
       player.blocksMined = 0;
-      player.level = 1;
-      player.xp = 0;
-      player._exploreBands = new Set();
-      player._pendingLevelUps = 0;
-      player._applyLevelStats?.();
       zombies.clear();
       dayTime = 0.28;
       playBtn.disabled = false;
@@ -546,7 +516,7 @@ function frame(now) {
     }
 
     // Stream before physics so the stand ring exists for collision
-    world.updateChunks(player.pos.x, player.pos.z);
+    world.updateChunks(player.pos.x, player.pos.z, player.loadRadius?.() ?? 2);
     player.update(dt);
     player.updateGrenades(dt, monsters);
     atmosphere.update(dt, player, world);

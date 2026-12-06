@@ -957,7 +957,8 @@ export class World {
    * Stream chunks as the player walks. Call every frame.
    * Spreads generation + meshing so low-end devices don't hitch.
    */
-  updateChunks(wx, wz) {
+  updateChunks(wx, wz, radius = LOAD_RADIUS) {
+    const R = Math.max(1, radius | 0);
     const { cx, cz } = this.worldToChunk(wx, wz);
 
     // Sync + mesh a 3×3 under the player so ground is never invisible
@@ -974,12 +975,12 @@ export class World {
 
     if (cx !== this._lastPlayerChunk.cx || cz !== this._lastPlayerChunk.cz) {
       this._lastPlayerChunk = { cx, cz };
-      // Outer ring streams in over subsequent frames
-      this.ensureRadius(wx, wz, LOAD_RADIUS, false);
+      // Outer ring streams in over subsequent frames (radius grows with player level)
+      this.ensureRadius(wx, wz, R, false);
 
       // Drop anything outside the live ring so RAM stays flat on phones
       for (const [key, chunk] of [...this.chunks]) {
-        if (Math.abs(chunk.cx - cx) > LOAD_RADIUS || Math.abs(chunk.cz - cz) > LOAD_RADIUS) {
+        if (Math.abs(chunk.cx - cx) > R || Math.abs(chunk.cz - cz) > R) {
           this._disposeChunk(chunk);
           this.chunks.delete(key);
           this._meshQueue = this._meshQueue.filter((c) => c !== chunk);
@@ -987,7 +988,7 @@ export class World {
         }
       }
     } else {
-      this.ensureRadius(wx, wz, LOAD_RADIUS, false);
+      this.ensureRadius(wx, wz, R, false);
     }
 
     this.rebuildGen(GEN_PER_FRAME);

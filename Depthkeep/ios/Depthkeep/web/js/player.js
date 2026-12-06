@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { AIR, BLOCKS, ITEMS, emptyInventory, isSolid } from "./blocks.js";
 import { getMode } from "./modes.js";
-import { levelBonuses, xpForMine, xpToNext } from "./leveling.js";
+import { levelBonuses, storageCapacity, xpForMine, xpToNext } from "./leveling.js";
 
 const PLAYER_H = 1.7;
 const PLAYER_R = 0.28;
@@ -23,31 +23,26 @@ export class Player {
     this.gameMode = "survival";
     this.flying = false;
     this.inventory = emptyInventory();
+    // Lean starter pack — exactly fills Lv1 inventory (10 stacks); levels unlock more slots
     Object.assign(this.inventory, {
-      dirt: 12,
-      wood: 16,
+      dirt: 8,
+      wood: 8,
       plank: 8,
-      stone: 12,
-      coal: 4,
-      iron: 6,
-      brick: 16,
-      plaster: 12,
-      stick: 8,
+      stone: 8,
+      iron: 4,
+      brick: 8,
       pick_wood: 1,
       axe: 1,
       pistol: 1,
-      ammo: 60,
-      lantern: 4,
-      chair: 2,
-      loot: 3,
+      ammo: 32,
     });
     // CMZ-style dual rows: tools/weapons + building blocks — basic start, craft up
     this.toolBar = ["pick_wood", "axe", "pistol", "compass", null, null, null, null, null, null];
-    this.blockBar = ["brick", "plaster", "lantern", "stone", "loot", "chair", null, null, null, null];
+    this.blockBar = ["brick", "dirt", "stone", "wood", "plank", "iron", null, null, null, null];
     this.activeRow = "tools"; // tools | blocks
     this.selected = 0;
-    /** Keep storage crate — CMZ-style 40-slot grid */
-    this.crate = Array(40).fill(null);
+    /** Keep storage crate — size follows level (starts small) */
+    this.crate = [];
     this.mining = null;
     this.mineProgress = 0;
     this.fx = null;
@@ -67,6 +62,7 @@ export class Player {
     this._exploreBands = new Set();
     this.invuln = 0;
     this._applyLevelStats();
+    this._syncStorageCapacity();
     this.origin = new THREE.Vector3();
     this.fireCd = 0;
     this.clips = {
@@ -221,14 +217,47 @@ export class Player {
     return this.inventory[item] || 0;
   }
 
+  invSlotCapacity() {
+    return storageCapacity(this.level).invSlots;
+  }
+
+  crateSlotCapacity() {
+    return storageCapacity(this.level).crateSlots;
+  }
+
+  loadRadius() {
+    return storageCapacity(this.level).loadRadius;
+  }
+
+  usedInvSlots() {
+    return Object.keys(this.inventory).filter((k) => (this.inventory[k] || 0) > 0).length;
+  }
+
+  /** Grow crate array to the current level capacity (levels only expand). */
+  _syncStorageCapacity() {
+    const n = this.crateSlotCapacity();
+    if (!Array.isArray(this.crate)) this.crate = [];
+    while (this.crate.length < n) this.crate.push(null);
+  }
+
   addItem(item, n = 1) {
-    if (!ITEMS[item]) return;
+    if (!ITEMS[item] || n <= 0) return 0;
     const stack = ITEMS[item].stack || 64;
-    this.inventory[item] = Math.min(stack, (this.inventory[item] || 0) + n);
+    const have = this.inventory[item] || 0;
+    const infinite = getMode(this.gameMode).infiniteItems;
+    if (have <= 0 && !infinite && this.usedInvSlots() >= this.invSlotCapacity()) {
+      this._bagFull = true;
+      return 0;
+    }
+    const room = stack - have;
+    const add = Math.min(n, Math.max(0, room));
+    if (add <= 0) return 0;
+    this.inventory[item] = have + add;
     if (ITEMS[item].place && !this.blockBar.includes(item) && !this.toolBar.includes(item)) {
       const empty = this.blockBar.findIndex((h) => !h || this.count(h) <= 0);
       if (empty >= 0) this.blockBar[empty] = item;
     }
+    return add;
   }
 
   takeItem(item, n = 1) {
@@ -280,6 +309,7 @@ export class Player {
     if (gained) {
       this._pendingLevelUps += gained;
       this._applyLevelStats();
+      this._syncStorageCapacity();
       this.health = this.maxHealth;
       this.energy = Math.min(this.maxEnergy, this.energy + 20 * gained);
     }
@@ -696,12 +726,12 @@ export class Player {
     this.xp = Math.max(0, data.xp || 0);
     this._exploreBands = new Set(data.exploreBands || []);
     this.clips = { pistol: 12, rifle: 30, ...(data.clips || {}) };
-    this.crate = Array(40)
-      .fill(null)
-      .map((_, i) => (data.crate?.[i] ? { key: data.crate[i].key, count: data.crate[i].count } : null));
+    const savedCrate = Array.isArray(data.crate) ? data.crate : [];
+    this.crate = savedCrate.map((c) => (c ? { key: c.key, count: c.count } : null));
     this.applyGameMode(data.gameMode || "survival");
     if (typeof data.flying === "boolean") this.flying = data.flying;
     this._applyLevelStats();
+    this._syncStorageCapacity();
     this.dead = false;
     this.syncCamera();
   }

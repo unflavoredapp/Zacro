@@ -38,10 +38,6 @@
           <div class="stat-line energy"><span class="bolt">⚡</span><span id="energy-pct">100%</span></div>
           <div class="seg-bar"><div id="energy-segs" class="seg-pips" aria-hidden="true"></div></div>
         </div>
-        <div class="stat-cluster level-cluster">
-          <div class="stat-line level"><span id="level-label">Lv 1</span></div>
-          <div class="xp-bar" aria-hidden="true"><div id="xp-fill" class="xp-fill"></div></div>
-        </div>
       </div>
       <div class="distance-cluster">
         <div class="distance-title">Distance</div>
@@ -56,6 +52,14 @@
     <div id="hotbar" class="hud dual">
       <div id="hotbar-tools" class="hotbar-row"></div>
       <div id="hotbar-blocks" class="hotbar-row"></div>
+    </div>
+
+    <!-- Level / XP footer under inventory hotbar -->
+    <div id="xp-footer" class="hud xp-footer" aria-label="Level progress">
+      <span id="xp-footer-label" class="xp-footer-label">Lv 1 · 0/40</span>
+      <div class="xp-footer-track" aria-hidden="true">
+        <div id="xp-footer-fill" class="xp-footer-fill"></div>
+      </div>
     </div>
 
     <!-- Touch openers — tucked near action pad; desktop uses E / C -->
