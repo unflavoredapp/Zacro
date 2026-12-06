@@ -42,27 +42,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Verify native Swift sources
+      - name: Sync Three.js web into iOS bundle
         run: |
-          test -f Depthkeep/ios/Depthkeep.xcodeproj/project.pbxproj
-          test -f Depthkeep/ios/Depthkeep/DepthkeepApp.swift
-          test -f Depthkeep/ios/Depthkeep/ContentView.swift
-          test -f Depthkeep/ios/Depthkeep/Game/Blocks.swift
-          test -f Depthkeep/ios/Depthkeep/Game/World.swift
-          test -f Depthkeep/ios/Depthkeep/Game/Player.swift
-          test -f Depthkeep/ios/Depthkeep/Game/Zombies.swift
-          test -f Depthkeep/ios/Depthkeep/Game/GameEngine.swift
-          test -f Depthkeep/ios/Depthkeep/Game/GameSceneView.swift
-          test -f Depthkeep/ios/Depthkeep/UI/HUDView.swift
-          test -f Depthkeep/ios/Depthkeep/UI/TouchControls.swift
-          test -f Depthkeep/ios/Depthkeep/UI/CraftSheet.swift
+          chmod +x scripts/*.sh Depthkeep/ios/sync-web.sh
+          ./scripts/sync-web-to-ios.sh
+          test -f Depthkeep/ios/Depthkeep/GameWebView.swift
+          test -f Depthkeep/ios/Depthkeep/web/index.html
+          grep -q "MYTHRA" Depthkeep/ios/Depthkeep/web/index.html
+          test -f Depthkeep/ios/Depthkeep/web/js/main.js
+          test -f Depthkeep/ios/Depthkeep/web/vendor/three/three.module.js
           test -f Depthkeep/ios/Depthkeep/Assets.xcassets/AppIcon.appiconset/AppIcon.png
-          test -s Depthkeep/ios/Depthkeep/Assets.xcassets/AppIcon.appiconset/AppIcon.png
-          grep -q 'AppIcon.png' Depthkeep/ios/Depthkeep/Assets.xcassets/AppIcon.appiconset/Contents.json
           grep -q 'games.depthkeep.app' Depthkeep/ios/Depthkeep/Info.plist
-          ! test -f Depthkeep/ios/Depthkeep/GameWebView.swift
-          grep -q "World.swift in Sources" Depthkeep/ios/Depthkeep.xcodeproj/project.pbxproj
-          grep -q "GameEngine.swift in Sources" Depthkeep/ios/Depthkeep.xcodeproj/project.pbxproj
+          grep -q "GameWebView.swift in Sources" Depthkeep/ios/Depthkeep.xcodeproj/project.pbxproj
+          grep -q "web in Resources" Depthkeep/ios/Depthkeep.xcodeproj/project.pbxproj
+          ! grep -q "GameEngine.swift in Sources" Depthkeep/ios/Depthkeep.xcodeproj/project.pbxproj
 
       - name: Select Xcode
         run: |
