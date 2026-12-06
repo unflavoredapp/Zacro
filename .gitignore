@@ -1,0 +1,25 @@
+# Xcode
+Mythra/Mythra.xcodeproj/
+Mythra/DerivedData/
+Mythra/build/
+Mythra/*.xcworkspace/
+**/xcuserdata/
+**/*.xcuserstate
+**/*.moved-aside
+**/*.hmap
+**/*.ipa
+**/*.dSYM.zip
+**/*.dSYM
+
+# macOS
+.DS_Store
+**/.DS_Store
+
+# SwiftPM
+.build/
+.swiftpm/
+
+# Secrets / signing
+*.p12
+*.mobileprovision
+AuthKey_*.p8
