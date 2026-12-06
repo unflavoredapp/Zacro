@@ -110,21 +110,21 @@ export function createAtlasTexture(THREE) {
   ctx.fillRect(0, 0, size, size);
 
   drawTile(ctx, ATLAS.grassTop, (c, x, y, rng) => {
-    fillBase(c, x, y, [48, 110, 42], rng);
-    for (let i = 0; i < 80; i++) {
-      c.fillStyle = `rgba(20,80,20,${0.2 + rng() * 0.4})`;
+    fillBase(c, x, y, [58, 140, 52], rng);
+    for (let i = 0; i < 100; i++) {
+      c.fillStyle = `rgba(${30 + rng() * 40},${100 + rng() * 60},${30 + rng() * 20},${0.35 + rng() * 0.4})`;
       c.fillRect(x + rng() * TILE, y + rng() * TILE, 1, 2 + rng() * 3);
     }
   });
   drawTile(ctx, ATLAS.grassSide, (c, x, y, rng) => {
-    fillBase(c, x, y, [92, 58, 32], rng);
-    c.fillStyle = '#3a7a32';
-    c.fillRect(x, y, TILE, 10);
-    for (let i = 0; i < 30; i++) {
-      c.fillStyle = `rgba(40,100,35,${0.4 + rng() * 0.4})`;
-      c.fillRect(x + rng() * TILE, y + rng() * 10, 1, 2);
+    fillBase(c, x, y, [110, 72, 40], rng);
+    c.fillStyle = '#4a9a3a';
+    c.fillRect(x, y, TILE, 12);
+    for (let i = 0; i < 40; i++) {
+      c.fillStyle = `rgba(40,120,40,${0.4 + rng() * 0.4})`;
+      c.fillRect(x + rng() * TILE, y + rng() * 12, 1, 2);
     }
-    cracks(c, x, y + 10, rng, 8);
+    cracks(c, x, y + 12, rng, 8);
   });
   drawTile(ctx, ATLAS.dirt, (c, x, y, rng) => {
     fillBase(c, x, y, [92, 58, 32], rng);

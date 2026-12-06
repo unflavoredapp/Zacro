@@ -55,23 +55,23 @@ export class Game {
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
-    this.renderer.setClearColor(0x1a2030);
+    this.renderer.toneMappingExposure = 1.25;
+    this.renderer.setClearColor(0x5a6f88);
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x1a2030, 0.018);
+    this.scene.fog = new THREE.FogExp2(0x5a6f88, 0.012);
 
     this.camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 220);
     this.scene.add(this.camera);
 
-    this.sun = new THREE.DirectionalLight(0xffc9a0, 0.85);
-    this.sun.position.set(50, 40, 20);
+    this.sun = new THREE.DirectionalLight(0xffe2c4, 1.35);
+    this.sun.position.set(60, 70, 30);
     this.scene.add(this.sun);
-    this.hemi = new THREE.HemisphereLight(0x6a7a9a, 0x2a2018, 0.35);
+    this.hemi = new THREE.HemisphereLight(0x9eb6d8, 0x4a3a28, 0.7);
     this.scene.add(this.hemi);
-    this.ambient = new THREE.AmbientLight(0x445566, 0.25);
+    this.ambient = new THREE.AmbientLight(0x6a7a90, 0.55);
     this.scene.add(this.ambient);
-    this.lantern = new THREE.PointLight(0xffcc88, 1.1, 16);
+    this.lantern = new THREE.PointLight(0xffcc88, 0.9, 14);
     this.camera.add(this.lantern);
     this.scene.add(this.camera);
 
@@ -355,16 +355,17 @@ export class Game {
       this.save();
     }
 
-    // Atmospheric lighting — dusky / stormy voxel look
+    // Atmospheric lighting — readable grit by day, moody night
     const dayWave = Math.sin(this.time * Math.PI * 2);
-    this.sun.intensity = this.isNight ? 0.08 : 0.55 + dayWave * 0.35;
-    this.ambient.intensity = this.isNight ? 0.12 : 0.28;
-    this.hemi.intensity = this.isNight ? 0.12 : 0.4;
-    const sky = this.isNight ? 0x070910 : 0x2a3548;
+    this.sun.intensity = this.isNight ? 0.12 : 1.1 + dayWave * 0.25;
+    this.ambient.intensity = this.isNight ? 0.18 : 0.55;
+    this.hemi.intensity = this.isNight ? 0.2 : 0.7;
+    const sky = this.isNight ? 0x0a0e18 : 0x5a6f88;
     this.renderer.setClearColor(sky);
     this.scene.fog.color.setHex(sky);
-    this.scene.fog.density = this.isNight ? 0.028 : 0.016;
-    this.lantern.intensity = this.isNight ? 1.4 : 0.7;
+    this.scene.fog.density = this.isNight ? 0.022 : 0.011;
+    this.lantern.intensity = this.isNight ? 1.5 : 0.55;
+    this.renderer.toneMappingExposure = this.isNight ? 1.05 : 1.3;
     this.view.setTool(this.toolStats());
     const mv = this.input.sampleMove();
     this.view.update(dt, Math.hypot(mv.x, mv.y) > 0.1, this.input.mineHeld && !this.ui.menuOpen());

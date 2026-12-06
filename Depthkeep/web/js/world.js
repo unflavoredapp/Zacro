@@ -287,11 +287,12 @@ export class World {
             if (nMeta?.solid && !nMeta.transparent) continue;
             if (nMeta?.transparent && neighbor === id) continue;
 
-            const shade = face.shade * (meta.glow ? 1.35 : 1);
+            // Keep face shading mild so atlas detail stays readable
+            const shade = (0.72 + face.shade * 0.28) * (meta.glow ? 1.25 : 1);
             let tint = [1, 1, 1];
-            if (id === BLOCK.LOOT) tint = [0.35, 0.75, 1.2];
-            if (id === BLOCK.LUCKY) tint = [1.3, 0.85, 0.35];
-            if (id === BLOCK.HELLSTONE) tint = [1.2, 0.35, 0.25];
+            if (id === BLOCK.LOOT) tint = [0.45, 0.85, 1.25];
+            if (id === BLOCK.LUCKY) tint = [1.35, 0.9, 0.4];
+            if (id === BLOCK.HELLSTONE) tint = [1.25, 0.4, 0.3];
             const r = tint[0] * shade;
             const g = tint[1] * shade;
             const b = tint[2] * shade;
