@@ -1,0 +1,38 @@
+[
+  {
+    "Id": "room_nexus",
+    "Name": "Nexus",
+    "Width": 30,
+    "Height": 30,
+    "Style": "Nexus",
+    "AllowedEnemies": [],
+    "SpawnerCount": 0
+  },
+  {
+    "Id": "room_forest",
+    "Name": "Forest Realm",
+    "Width": 100,
+    "Height": 100,
+    "Style": "Biomes",
+    "AllowedEnemies": ["enemy_goblin", "enemy_orc", "enemy_slime", "enemy_wisp", "enemy_bandit"],
+    "SpawnerCount": 3
+  },
+  {
+    "Id": "room_dungeon",
+    "Name": "Dungeon Realm",
+    "Width": 100,
+    "Height": 100,
+    "Style": "Dungeon",
+    "AllowedEnemies": ["enemy_orc", "enemy_skeleton", "enemy_golem", "enemy_cultist"],
+    "SpawnerCount": 3
+  },
+  {
+    "Id": "room_beach",
+    "Name": "Coastal Realm",
+    "Width": 80,
+    "Height": 80,
+    "Style": "Biomes",
+    "AllowedEnemies": ["enemy_slime", "enemy_bandit", "enemy_goblin"],
+    "SpawnerCount": 2
+  }
+]

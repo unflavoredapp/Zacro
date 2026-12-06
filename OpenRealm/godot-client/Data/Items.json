@@ -1,0 +1,100 @@
+[
+  {
+    "Id": "weapon_basic_staff",
+    "Category": "Weapon",
+    "Name": "Basic Staff",
+    "StatBonus": 5,
+    "WeaponType": "Single"
+  },
+  {
+    "Id": "weapon_double_staff",
+    "Category": "Weapon",
+    "Name": "Twin Staff",
+    "StatBonus": 5,
+    "WeaponType": "Double"
+  },
+  {
+    "Id": "weapon_spread_staff",
+    "Category": "Weapon",
+    "Name": "Arc Staff",
+    "StatBonus": 8,
+    "WeaponType": "Spread"
+  },
+  {
+    "Id": "weapon_rapid_staff",
+    "Category": "Weapon",
+    "Name": "Rapid Staff",
+    "StatBonus": 10,
+    "WeaponType": "Rapid"
+  },
+  {
+    "Id": "weapon_short_sword",
+    "Category": "Weapon",
+    "Name": "Short Sword",
+    "StatBonus": 6,
+    "WeaponType": "Single"
+  },
+  {
+    "Id": "weapon_long_bow",
+    "Category": "Weapon",
+    "Name": "Long Bow",
+    "StatBonus": 7,
+    "WeaponType": "Double"
+  },
+  {
+    "Id": "weapon_fire_wand",
+    "Category": "Weapon",
+    "Name": "Fire Wand",
+    "StatBonus": 9,
+    "WeaponType": "Spread"
+  },
+  {
+    "Id": "armor_leather",
+    "Category": "Armor",
+    "Name": "Leather Vest",
+    "StatBonus": 4,
+    "WeaponType": "Single"
+  },
+  {
+    "Id": "armor_chain",
+    "Category": "Armor",
+    "Name": "Chain Mail",
+    "StatBonus": 8,
+    "WeaponType": "Single"
+  },
+  {
+    "Id": "armor_robe",
+    "Category": "Armor",
+    "Name": "Mystic Robe",
+    "StatBonus": 5,
+    "WeaponType": "Single"
+  },
+  {
+    "Id": "ring_speed",
+    "Category": "Ring",
+    "Name": "Ring of Speed",
+    "StatBonus": 6,
+    "WeaponType": "Single"
+  },
+  {
+    "Id": "ring_vitality",
+    "Category": "Ring",
+    "Name": "Ring of Vitality",
+    "StatBonus": 8,
+    "WeaponType": "Single"
+  },
+  {
+    "Id": "potion_health",
+    "Category": "Consumable",
+    "Name": "Health Potion",
+    "StatBonus": 25,
+    "WeaponType": "Single"
+  },
+  {
+    "Id": "potion_greater_health",
+    "Category": "Consumable",
+    "Name": "Greater Health Potion",
+    "StatBonus": 60,
+    "WeaponType": "Single"
+  }
+]

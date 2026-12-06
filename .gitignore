@@ -31,3 +31,10 @@ Depthkeep/ios/Depthkeep/Depthkeep/Resources/web/
 *.p12
 *.mobileprovision
 AuthKey_*.p8
+
+# .NET / Godot (OpenRealm)
+**/bin/
+**/obj/
+**/.godot/
+**/.mono/
+OpenRealm/**/export/

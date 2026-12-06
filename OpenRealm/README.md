@@ -1,0 +1,61 @@
+# OpenRealm — Godot Client
+
+A **Godot 4** multiplayer bullet-hell client for Zacro, built by combining:
+
+1. **[LastLight](https://github.com/seand88/lastlight)** — working Godot C# client, LiteNetLib UDP netcode, authoritative C# server, scenes, HUD, prediction
+2. **[OpenRealm data-legacy](https://github.com/ruusey/openrealm-data-legacy)** — schema / protocol reference for RotMG-style accounts, classes, enemies, and items (not vendored)
+
+## Layout
+
+| Path | Role |
+|------|------|
+| `godot-client/` | Godot 4 C# client (open in Godot 4.3+ with .NET enabled) |
+| `LastLight.Server/` | Authoritative game server (UDP `:5000`) |
+| `LastLight.Common/` | Shared packets + `GameData` + world generation |
+| `protocol/` | Optional OpenRealm WebSocket codec scaffold (GDScript) |
+| `scripts/import_openrealm_data.py` | Convert licensed OpenRealm JSON → client `Data/` |
+
+## Quick start
+
+### 1. Server
+
+```bash
+dotnet run --project LastLight.Server/LastLight.Server.csproj
+```
+
+### 2. Godot client
+
+1. Install [Godot 4.3+](https://godotengine.org/) **.NET / Mono** build and .NET 9 SDK
+2. Open `godot-client/project.godot`
+3. Run the main scene
+4. Enter a username and connect to `127.0.0.1`
+
+Controls: **WASD** move · **Left click** shoot · **Space** enter portal
+
+## Game data
+
+Bundled sample data lives in `godot-client/Data/`:
+
+- `Classes.json` — Barbarian, Assassin, Wizard, Archer, Paladin, Priest
+- `Items.json` — weapons, armor, rings, potions
+- `Enemies.json` — forest / dungeon foes
+- `Rooms.json` — Nexus, Forest, Dungeon, Coastal
+
+To import from a **local licensed** OpenRealm data tree:
+
+```bash
+python3 scripts/import_openrealm_data.py \
+  --src /path/to/openrealm-data/.../resources/data \
+  --dst godot-client/Data
+```
+
+Copy the same JSON into `LastLight.Common/Data/` so the server stays in sync.
+
+## Networking notes
+
+- **Default play path:** LastLight LiteNetLib UDP (client ↔ `LastLight.Server`)
+- **Optional:** `protocol/` documents the legacy OpenRealm binary WebSocket frames for a future bridge to a Java OpenRealm game server
+
+## Legal
+
+See [ATTRIBUTION.md](ATTRIBUTION.md). OpenRealm proprietary assets/code are not included.

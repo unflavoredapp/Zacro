@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/.godot/
+**/.mono/
+**/export/
+*.user
+*.csproj.user
+.DS_Store
+*.import
+.godot/
+mono_crash.*.json

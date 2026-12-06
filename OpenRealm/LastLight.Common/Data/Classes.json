@@ -1,0 +1,50 @@
+[
+  {
+    "Id": "class_barbarian",
+    "Name": "Barbarian",
+    "Description": "High HP melee bruiser.",
+    "BaseStats": { "Hp": 200, "Mp": 100, "Str": 18, "Dex": 12, "Spd": 10, "Vit": 18, "Wis": 8, "Def": 0 },
+    "StartingWeapon": "weapon_short_sword",
+    "StartingArmor": "armor_leather"
+  },
+  {
+    "Id": "class_assassin",
+    "Name": "Assassin",
+    "Description": "Fast dagger fighter.",
+    "BaseStats": { "Hp": 150, "Mp": 100, "Str": 12, "Dex": 18, "Spd": 15, "Vit": 12, "Wis": 8, "Def": 0 },
+    "StartingWeapon": "weapon_short_sword",
+    "StartingArmor": "armor_leather"
+  },
+  {
+    "Id": "class_wizard",
+    "Name": "Wizard",
+    "Description": "Ranged spellcaster.",
+    "BaseStats": { "Hp": 130, "Mp": 130, "Str": 8, "Dex": 12, "Spd": 10, "Vit": 10, "Wis": 18, "Def": 0 },
+    "StartingWeapon": "weapon_fire_wand",
+    "StartingArmor": "armor_robe"
+  },
+  {
+    "Id": "class_archer",
+    "Name": "Archer",
+    "Description": "Bow specialist.",
+    "BaseStats": { "Hp": 150, "Mp": 110, "Str": 10, "Dex": 16, "Spd": 14, "Vit": 12, "Wis": 10, "Def": 0 },
+    "StartingWeapon": "weapon_long_bow",
+    "StartingArmor": "armor_leather"
+  },
+  {
+    "Id": "class_paladin",
+    "Name": "Paladin",
+    "Description": "Balanced holy warrior.",
+    "BaseStats": { "Hp": 190, "Mp": 120, "Str": 14, "Dex": 12, "Spd": 10, "Vit": 16, "Wis": 14, "Def": 0 },
+    "StartingWeapon": "weapon_short_sword",
+    "StartingArmor": "armor_chain"
+  },
+  {
+    "Id": "class_priest",
+    "Name": "Priest",
+    "Description": "Support caster.",
+    "BaseStats": { "Hp": 130, "Mp": 130, "Str": 8, "Dex": 12, "Spd": 10, "Vit": 10, "Wis": 18, "Def": 0 },
+    "StartingWeapon": "weapon_basic_staff",
+    "StartingArmor": "armor_robe"
+  }
+]
