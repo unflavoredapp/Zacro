@@ -108,7 +108,7 @@ struct GameSceneView: UIViewRepresentable {
             let p = engine.player
             guard let cam = cameraNode else { return }
             cam.simdPosition = p.eyePosition
-            // Yaw around world Y, then pitch around local X — matches lookDirection
+            // Three.js YXZ euler(pitch, yaw, 0): yaw∘pitch — matches lookDirection / dig rays
             let yawQ = simd_quatf(angle: p.yaw, axis: SIMD3<Float>(0, 1, 0))
             let pitchQ = simd_quatf(angle: p.pitch, axis: SIMD3<Float>(1, 0, 0))
             cam.simdOrientation = yawQ * pitchQ
@@ -130,8 +130,9 @@ struct GameSceneView: UIViewRepresentable {
                 guard lookGestureActive else { return }
                 let t = g.translation(in: view)
                 g.setTranslation(.zero, in: view)
-                let sens: Float = 0.0045
-                engine.player.applyLook(dx: Float(t.x) * sens, dy: -Float(t.y) * sens)
+                // Raw UIKit deltas (right/down positive) — applyLook uses web signs
+                let sens: Float = 0.005
+                engine.player.applyLook(dx: Float(t.x) * sens, dy: Float(t.y) * sens)
             default:
                 lookGestureActive = false
             }
