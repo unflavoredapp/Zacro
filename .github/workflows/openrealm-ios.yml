@@ -101,16 +101,26 @@ jobs:
       - name: Prefer Xcode project export (unsigned)
         run: |
           python3 - <<'PY'
+          import re
           from pathlib import Path
           path = Path("OpenRealm/godot-client/export_presets.cfg")
           text = path.read_text()
           text = text.replace(
-              'application/export_project_only=false',
-              'application/export_project_only=true',
+              "application/export_project_only=false",
+              "application/export_project_only=true",
           )
-          # Keep team empty — we package an unsigned IPA ourselves
+          # Godot refuses to export if Team ID is empty — dummy is fine for
+          # unsigned sideload IPAs (xcodebuild uses CODE_SIGNING_ALLOWED=NO).
+          text, n = re.subn(
+              r'application/app_store_team_id="[^"]*"',
+              'application/app_store_team_id="UNSIGNED00"',
+              text,
+              count=1,
+          )
+          if n != 1:
+              raise SystemExit("failed to set dummy app_store_team_id")
           path.write_text(text)
-          print("export_project_only=true")
+          print("export_project_only=true team_id=UNSIGNED00 (dummy)")
           PY
 
       - name: Export Godot → Xcode project

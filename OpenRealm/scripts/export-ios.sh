@@ -27,8 +27,9 @@ if ! command -v "$GODOT_BIN" >/dev/null 2>&1 && [[ ! -x "$GODOT_BIN" ]]; then
   exit 1
 fi
 
-# Force project-only export so we can package unsigned ourselves
+# Godot requires a non-empty Team ID even for unsigned/project-only export.
 python3 - <<PY
+import re
 from pathlib import Path
 path = Path("$CLIENT/export_presets.cfg")
 text = path.read_text()
@@ -36,6 +37,14 @@ text = text.replace(
     "application/export_project_only=false",
     "application/export_project_only=true",
 )
+text, n = re.subn(
+    r'application/app_store_team_id="[^"]*"',
+    'application/app_store_team_id="UNSIGNED00"',
+    text,
+    count=1,
+)
+if n != 1:
+    raise SystemExit("failed to set dummy app_store_team_id")
 path.write_text(text)
 PY
 

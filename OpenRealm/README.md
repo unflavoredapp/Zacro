@@ -90,7 +90,7 @@ export GODOT=/path/to/Godot
 
 The **`OpenRealm`** workflow (`Build server + Godot client`) only runs `dotnet build` — it never makes an IPA.
 
-The **`OpenRealm iOS`** workflow (macOS) exports an **unsigned** `OpenRealm.ipa` (no Apple ID) and uploads it as the **OpenRealm-IPA** artifact. Sideload tools re-sign locally.
+The **`OpenRealm iOS`** workflow (macOS) exports an **unsigned** `OpenRealm.ipa` (no Apple ID) and uploads it as the **OpenRealm-IPA** artifact. Sideload tools re-sign locally. Godot still wants a Team ID string filled in — CI uses the dummy `UNSIGNED00` only so export isn’t blocked; the IPA is not Apple-signed.
 
 Touch: left stick move · right stick aim/fire · **ENTER** near portals.
 
