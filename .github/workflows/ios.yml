@@ -1,11 +1,13 @@
 name: Depthkeep iOS
 
 on:
-  push:
-    branches: [main, "cursor/**"]
+  # Push+PR twins race; this repo cancels one as redundant and was also
+  # cancelling macos jobs before they acquired a runner. PR-only avoids the twin.
   pull_request:
     branches: [main]
   workflow_dispatch:
+  push:
+    branches: [main]
 
 env:
   APP_NAME: Depthkeep
