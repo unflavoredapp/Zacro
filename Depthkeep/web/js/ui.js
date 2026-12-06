@@ -100,7 +100,7 @@ export class UI {
     this.els.enText.textContent = `${Math.round(g.energy)}%`;
     this._fill(this.els.hpSeg, g.hp / 10, 'health');
     this._fill(this.els.enSeg, g.energy / 10, 'energy');
-    this.els.depthText.textContent = String(Math.max(0, Math.floor(g.world.keepPos.y - (g.pos.y - 1.6))));
+    this.els.depthText.textContent = `${g.distanceMin ?? 0}-${g.distanceMax ?? 8} Max`;
     this.els.targetName.textContent = g.targetName || '';
     this.els.timeLabel.textContent = g.isNight ? `Night · Wave ${g.horde.wave}` : 'Day';
     this.els.selectedLabel.textContent = g.selectedLabel();
@@ -127,7 +127,11 @@ export class UI {
         const sw = document.createElement('div');
         sw.className = 'swatch';
         if (item.kind === 'block') sw.style.background = cssColor(item.id);
-        else sw.style.background = item.id.includes('sword') ? '#94a3b8' : '#a16207';
+        else if (item.id.includes('pick')) sw.style.background = '#9ca3af';
+        else if (item.id.includes('sword') || item.id.includes('blade')) sw.style.background = '#cbd5e1';
+        else if (item.id === 'laser') sw.style.background = 'linear-gradient(135deg,#e8e8e8,#ff6a1a)';
+        else if (item.id === 'assault' || item.id === 'smg' || item.id === 'pistol') sw.style.background = '#3f4650';
+        else sw.style.background = '#a16207';
         slot.appendChild(sw);
         if (item.kind === 'block') {
           const q = document.createElement('span');
@@ -168,7 +172,25 @@ export class UI {
     const g = this.game;
     const list = this.els.craftList;
     list.innerHTML = '';
-    for (const r of RECIPES) {
+    const cats = ['materials', 'tools', 'weapons', 'structures'];
+    if (!this.craftCat) this.craftCat = 'materials';
+    const tabs = document.createElement('div');
+    tabs.className = 'craft-tabs';
+    for (const cat of cats) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = cat;
+      b.className = 'craft-tab' + (this.craftCat === cat ? ' active' : '');
+      b.addEventListener('click', () => {
+        this.craftCat = cat;
+        const first = RECIPES.find((r) => r.category === cat);
+        if (first) this.selectedRecipe = first.id;
+        this.renderCraft();
+      });
+      tabs.appendChild(b);
+    }
+    list.appendChild(tabs);
+    for (const r of RECIPES.filter((x) => x.category === this.craftCat)) {
       const row = document.createElement('div');
       row.className = 'craft-item' + (r.id === this.selectedRecipe ? ' active' : '');
       const sw = document.createElement('div');

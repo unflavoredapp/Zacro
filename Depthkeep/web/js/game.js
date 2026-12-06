@@ -4,6 +4,8 @@ import { Horde } from './enemies.js';
 import { Input } from './input.js';
 import { UI } from './ui.js';
 import { BLOCK, BLOCK_META, TOOLS } from './blocks.js';
+import { createAtlasTexture } from './textures.js';
+import { ViewModel } from './viewmodel.js';
 import { hasSave, loadSave, writeSave } from './save.js';
 
 const DAY_LEN = 120; // seconds full cycle
@@ -22,20 +24,24 @@ export class Game {
     this.running = false;
     this.targetName = '';
     this.mineProgress = 0;
+    this.ammo = 120;
+    this.distanceMin = 0;
+    this.distanceMax = 8;
     this.hotIndex = 0;
     this.hotbar = [
-      { kind: 'tool', id: 'hand', count: 1 },
+      { kind: 'tool', id: 'stone_pick', count: 1 },
+      { kind: 'tool', id: 'pistol', count: 1 },
+      { kind: 'block', id: BLOCK.TORCH, count: 16 },
       { kind: 'block', id: BLOCK.PLANK, count: 32 },
       { kind: 'block', id: BLOCK.BRICK, count: 24 },
-      { kind: 'block', id: BLOCK.TORCH, count: 8 },
       { kind: 'block', id: BLOCK.COBBLE, count: 16 },
-      { kind: 'block', id: BLOCK.DIRT, count: 32 },
     ];
     this.inventory = [
       { kind: 'block', id: BLOCK.WOOD, count: 12 },
       { kind: 'block', id: BLOCK.STONE, count: 20 },
       { kind: 'block', id: BLOCK.PLANK, count: 16 },
       { kind: 'block', id: BLOCK.DIRT, count: 16 },
+      { kind: 'block', id: BLOCK.IRON, count: 6 },
       { kind: 'block', id: BLOCK.SAND, count: 8 },
     ];
     this.pos = new THREE.Vector3(8, 20, 18);
@@ -47,25 +53,32 @@ export class Game {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.setSize(innerWidth, innerHeight, false);
-    this.renderer.setClearColor(0x6fa8d6);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.setClearColor(0x1a2030);
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.Fog(0x6fa8d6, 40, 110);
+    this.scene.fog = new THREE.FogExp2(0x1a2030, 0.018);
 
-    this.camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 200);
+    this.camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 220);
     this.scene.add(this.camera);
 
-    this.sun = new THREE.DirectionalLight(0xfff2d6, 1.1);
-    this.sun.position.set(40, 60, 20);
+    this.sun = new THREE.DirectionalLight(0xffc9a0, 0.85);
+    this.sun.position.set(50, 40, 20);
     this.scene.add(this.sun);
-    this.ambient = new THREE.AmbientLight(0x8899bb, 0.45);
+    this.hemi = new THREE.HemisphereLight(0x6a7a9a, 0x2a2018, 0.35);
+    this.scene.add(this.hemi);
+    this.ambient = new THREE.AmbientLight(0x445566, 0.25);
     this.scene.add(this.ambient);
-    this.lantern = new THREE.PointLight(0xffe0a0, 0.8, 18);
+    this.lantern = new THREE.PointLight(0xffcc88, 1.1, 16);
     this.camera.add(this.lantern);
     this.scene.add(this.camera);
 
-    this.world = new World(this.scene);
+    this.atlas = createAtlasTexture(THREE);
+    this.world = new World(this.scene, 1337, this.atlas.texture);
     this.horde = new Horde(this.scene, this.world);
+    this.view = new ViewModel(this.camera);
     this.input = new Input();
     this.ui = new UI(this);
     this.input.requestPointerLock(canvas);
@@ -95,19 +108,21 @@ export class Game {
     this.wavePending = 1;
     this.isNight = false;
     this.hotIndex = 0;
+    this.ammo = 120;
     this.hotbar = [
-      { kind: 'tool', id: 'hand', count: 1 },
+      { kind: 'tool', id: 'stone_pick', count: 1 },
+      { kind: 'tool', id: 'pistol', count: 1 },
+      { kind: 'block', id: BLOCK.TORCH, count: 16 },
       { kind: 'block', id: BLOCK.PLANK, count: 32 },
       { kind: 'block', id: BLOCK.BRICK, count: 24 },
-      { kind: 'block', id: BLOCK.TORCH, count: 8 },
       { kind: 'block', id: BLOCK.COBBLE, count: 16 },
-      { kind: 'block', id: BLOCK.DIRT, count: 32 },
     ];
     this.inventory = [
       { kind: 'block', id: BLOCK.WOOD, count: 12 },
       { kind: 'block', id: BLOCK.STONE, count: 20 },
       { kind: 'block', id: BLOCK.PLANK, count: 16 },
       { kind: 'block', id: BLOCK.DIRT, count: 16 },
+      { kind: 'block', id: BLOCK.IRON, count: 6 },
       { kind: 'block', id: BLOCK.SAND, count: 8 },
     ];
     const k = this.world.keepPos;
@@ -129,7 +144,7 @@ export class Game {
     if (this.world?.root) this.scene.remove(this.world.root);
     if (this.horde?.group) this.scene.remove(this.horde.group);
     this.horde?.clear?.();
-    this.world = new World(this.scene, seed);
+    this.world = new World(this.scene, seed, this.atlas.texture);
     this.horde = new Horde(this.scene, this.world);
   }
 
@@ -149,6 +164,7 @@ export class Game {
     this.energy = data.energy ?? 100;
     this.time = data.time ?? 0.2;
     this.wavePending = data.wavePending ?? 1;
+    this.ammo = data.ammo ?? 120;
     this.hotbar = data.hotbar || this.hotbar;
     this.inventory = data.inventory || this.inventory;
     this.hotIndex = data.hotIndex || 0;
@@ -176,6 +192,7 @@ export class Game {
       energy: this.energy,
       time: this.time,
       wavePending: this.wavePending,
+      ammo: this.ammo,
       hotbar: this.hotbar,
       inventory: this.inventory,
       hotIndex: this.hotIndex,
@@ -193,8 +210,10 @@ export class Game {
     const s = this.selected();
     if (!s) return 'Bare Hands';
     if (s.kind === 'tool') {
-      const key = Object.keys(TOOLS).find((k) => TOOLS[k].id === s.id);
-      return key ? TOOLS[key].name : s.id;
+      const t = Object.values(TOOLS).find((x) => x.id === s.id);
+      if (!t) return s.id;
+      if (t.ammo) return `${t.name} ${Math.min(30, this.ammo)}/${this.ammo}`;
+      return t.name;
     }
     return BLOCK_META[s.id]?.name || 'Block';
   }
@@ -336,14 +355,19 @@ export class Game {
       this.save();
     }
 
-    // lighting
-    const dayFactor = this.isNight ? 0.15 : 0.6 + Math.sin(this.time * Math.PI * 2) * 0.35;
-    this.sun.intensity = this.isNight ? 0.15 : 1.1;
-    this.ambient.intensity = this.isNight ? 0.15 : 0.45;
-    const sky = this.isNight ? 0x070b16 : 0x6fa8d6;
+    // Atmospheric lighting — dusky / stormy voxel look
+    const dayWave = Math.sin(this.time * Math.PI * 2);
+    this.sun.intensity = this.isNight ? 0.08 : 0.55 + dayWave * 0.35;
+    this.ambient.intensity = this.isNight ? 0.12 : 0.28;
+    this.hemi.intensity = this.isNight ? 0.12 : 0.4;
+    const sky = this.isNight ? 0x070910 : 0x2a3548;
     this.renderer.setClearColor(sky);
     this.scene.fog.color.setHex(sky);
-    this.lantern.intensity = this.isNight ? 1.2 : 0.35;
+    this.scene.fog.density = this.isNight ? 0.028 : 0.016;
+    this.lantern.intensity = this.isNight ? 1.4 : 0.7;
+    this.view.setTool(this.toolStats());
+    const mv = this.input.sampleMove();
+    this.view.update(dt, Math.hypot(mv.x, mv.y) > 0.1, this.input.mineHeld && !this.ui.menuOpen());
 
     this.horde.update(
       dt,
@@ -445,12 +469,37 @@ export class Game {
     this.camera.rotation.y = this.yaw;
     this.camera.rotation.x = this.pitch;
 
-    // mine / melee
+    // mine / melee / shoot
     if (this.input.mineHeld) {
       const eye = this.camera.position;
       const dir = this._forward();
       const tool = this.toolStats();
-      if (this.horde.tryHit(eye, dir, tool.damage * dt * 4)) {
+      const gun = !!tool.ammo;
+      if (gun) {
+        if (this.ammo > 0) {
+          this._gunCd = (this._gunCd || 0) - dt;
+          if (this._gunCd <= 0) {
+            this._gunCd = tool.id === 'smg' ? 0.08 : tool.id === 'laser' ? 0.12 : 0.18;
+            this.ammo -= 1;
+            if (this.horde.tryHit(eye, dir, tool.damage)) {
+              this.ui.toast('Hit!');
+            }
+            // Shoot loot blocks open
+            const hit = this.world.raycast(eye, dir, 40);
+            if (hit && (hit.id === BLOCK.LOOT || hit.id === BLOCK.LUCKY)) {
+              this.world.set(hit.hit.x, hit.hit.y, hit.hit.z, BLOCK.AIR);
+              const drops = hit.id === BLOCK.LUCKY
+                ? [BLOCK.GOLD, BLOCK.IRON, BLOCK.BRICK]
+                : [BLOCK.IRON, BLOCK.COBBLE, BLOCK.PLANK];
+              const d = drops[(Math.random() * drops.length) | 0];
+              this.addItem({ kind: 'block', id: d, count: 2 + ((Math.random() * 5) | 0) });
+              this.ammo += hit.id === BLOCK.LUCKY ? 25 : 10;
+              this.ui.toast(`Looted ${BLOCK_META[d].name}!`);
+              this.ui.renderHotbar();
+            }
+          }
+        }
+      } else if (this.horde.tryHit(eye, dir, tool.damage * dt * 4)) {
         this.energy = Math.max(0, this.energy - dt * 8);
       } else {
         const hit = this.world.raycast(eye, dir, 8);
@@ -459,12 +508,17 @@ export class Game {
           const need = BLOCK_META[hit.id].hard;
           if (this.mineProgress >= need) {
             this.mineProgress = 0;
-            const drop = hit.id === BLOCK.GRASS ? BLOCK.DIRT : hit.id;
-            if (hit.id !== BLOCK.KEEP) {
+            if (hit.id === BLOCK.LOOT || hit.id === BLOCK.LUCKY) {
+              this.world.set(hit.hit.x, hit.hit.y, hit.hit.z, BLOCK.AIR);
+              const d = hit.id === BLOCK.LUCKY ? BLOCK.GOLD : BLOCK.IRON;
+              this.addItem({ kind: 'block', id: d, count: 3 + ((Math.random() * 4) | 0) });
+              this.ammo += 15;
+              this.ui.toast(`Opened ${BLOCK_META[hit.id].name}`);
+            } else if (hit.id !== BLOCK.KEEP) {
+              const drop = hit.id === BLOCK.GRASS ? BLOCK.DIRT : hit.id;
               this.world.set(hit.hit.x, hit.hit.y, hit.hit.z, BLOCK.AIR);
               if (drop !== BLOCK.LEAVES) this.addItem({ kind: 'block', id: drop, count: 1 });
             } else {
-              // mining keep damages it — discouraged
               this.world.keepHp = Math.max(0, this.world.keepHp - 5);
               this.ui.toast('Stop! That is the Keep Core!');
             }
@@ -506,5 +560,14 @@ export class Game {
   _updateTarget() {
     const hit = this.world.raycast(this.camera.position, this._forward(), 8);
     this.targetName = hit ? BLOCK_META[hit.id]?.name || '' : '';
+    if (hit) {
+      const d = Math.abs(hit.hit.x - Math.floor(this.pos.x))
+        + Math.abs(hit.hit.z - Math.floor(this.pos.z));
+      this.distanceMin = d;
+      this.distanceMax = Math.max(8, d + 4);
+    } else {
+      this.distanceMin = 0;
+      this.distanceMax = 8;
+    }
   }
 }

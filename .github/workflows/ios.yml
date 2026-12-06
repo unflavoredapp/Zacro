@@ -44,6 +44,8 @@ jobs:
     name: Build IPA
     runs-on: macos-14
     needs: web-smoke
+    # Avoid push+PR double runs fighting for the same macOS runner slot.
+    if: github.event_name != 'pull_request'
     steps:
       - uses: actions/checkout@v4
 

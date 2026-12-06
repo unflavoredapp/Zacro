@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
-import { BLOCK, BLOCK_META } from './blocks.js';
+import { BLOCK, BLOCK_META, faceTile } from './blocks.js';
+import { tileUV } from './textures.js';
 
 export const CHUNK = 16;
 export const HEIGHT = 40;
@@ -53,9 +54,10 @@ const FACES = [
 ];
 
 export class World {
-  constructor(scene, seed = 1337) {
+  constructor(scene, seed = 1337, atlasTexture = null) {
     this.scene = scene;
     this.seed = seed;
+    this.atlas = atlasTexture;
     this.chunks = new Map();
     this.root = new THREE.Group();
     this.root.name = 'world';
@@ -63,6 +65,14 @@ export class World {
     this.keepPos = { x: 8, y: 0, z: 8 };
     this.keepHp = 100;
     this.keepMax = 100;
+    this.sharedMat = atlasTexture
+      ? new THREE.MeshLambertMaterial({
+          map: atlasTexture,
+          vertexColors: true,
+          transparent: true,
+          alphaTest: 0.15,
+        })
+      : new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, alphaTest: 0.2 });
   }
 
   key(cx, cz) {
@@ -171,10 +181,20 @@ export class World {
             id = BLOCK.STONE;
             if (hash(wx + y * 3, wz, this.seed) < 0.025) id = BLOCK.IRON;
             if (hash(wx, wz + y * 5, this.seed + 3) < 0.01) id = BLOCK.GOLD;
+            if (y < 8 && hash(wx, wz + y, this.seed + 9) < 0.012) id = BLOCK.HELLSTONE;
           } else if (y < h) {
             id = desert ? BLOCK.SAND : (y === h - 1 ? BLOCK.GRASS : BLOCK.DIRT);
           }
           ch.blocks[this.idx(x, y, z)] = id;
+        }
+        // Surface loot crates
+        if (h + 1 < HEIGHT && hash(wx, wz, this.seed + 77) < 0.006) {
+          const loot = hash(wx, wz, this.seed + 78) < 0.45 ? BLOCK.LUCKY : BLOCK.LOOT;
+          if (ch.blocks[this.idx(x, h, z)] === BLOCK.AIR || !BLOCK_META[ch.blocks[this.idx(x, h, z)]]?.solid) {
+            ch.blocks[this.idx(x, h, z)] = loot;
+          } else {
+            ch.blocks[this.idx(x, h, z)] = loot;
+          }
         }
         if (!desert && h > 8 && hash(wx, wz, this.seed + 21) < 0.028) {
           const th = 3 + Math.floor(hash(wx, wz, this.seed + 22) * 3);
@@ -240,11 +260,11 @@ export class World {
     const positions = [];
     const normals = [];
     const colors = [];
+    const uvs = [];
     const indices = [];
     let vi = 0;
     const ox = cx * CHUNK;
     const oz = cz * CHUNK;
-
     for (let y = 0; y < HEIGHT; y++) {
       for (let z = 0; z < CHUNK; z++) {
         for (let x = 0; x < CHUNK; x++) {
@@ -267,17 +287,26 @@ export class World {
             if (nMeta?.solid && !nMeta.transparent) continue;
             if (nMeta?.transparent && neighbor === id) continue;
 
-            let col = face.d[1] === 1 && meta.top ? meta.top : meta.color;
-            const shade = face.shade;
-            const r = col[0] * shade;
-            const g = col[1] * shade;
-            const b = col[2] * shade;
-            const a = meta.transparent ? 0.7 : 1;
+            const shade = face.shade * (meta.glow ? 1.35 : 1);
+            let tint = [1, 1, 1];
+            if (id === BLOCK.LOOT) tint = [0.35, 0.75, 1.2];
+            if (id === BLOCK.LUCKY) tint = [1.3, 0.85, 0.35];
+            if (id === BLOCK.HELLSTONE) tint = [1.2, 0.35, 0.25];
+            const r = tint[0] * shade;
+            const g = tint[1] * shade;
+            const b = tint[2] * shade;
+            const a = meta.transparent ? 0.65 : 1;
+            const [u0, v0, u1, v1] = tileUV(faceTile(meta, face.d[1]));
+            const uvCorners = [
+              [u0, v1], [u1, v1], [u1, v0], [u0, v0],
+            ];
 
-            for (const c of face.c) {
+            for (let i = 0; i < 4; i++) {
+              const c = face.c[i];
               positions.push(x + c[0], y + c[1], z + c[2]);
               normals.push(face.n[0], face.n[1], face.n[2]);
               colors.push(r, g, b, a);
+              uvs.push(uvCorners[i][0], uvCorners[i][1]);
             }
             indices.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
             vi += 4;
@@ -295,13 +324,9 @@ export class World {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geo.setIndex(indices);
-    const mat = new THREE.MeshLambertMaterial({
-      vertexColors: true,
-      transparent: true,
-      alphaTest: 0.2,
-    });
-    const mesh = new THREE.Mesh(geo, mat);
+    const mesh = new THREE.Mesh(geo, this.sharedMat);
     mesh.position.set(ox, 0, oz);
     mesh.name = `chunk-${cx}-${cz}`;
     this.root.add(mesh);
