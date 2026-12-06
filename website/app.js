@@ -121,12 +121,12 @@ function nodeVisible(node) {
   return sortChildren(node).some(nodeVisible);
 }
 
-function renderOutline(node, depth = 0, into = el.outlineTree) {
-  if (depth === 0) into.innerHTML = "";
+function renderOutline(node, depth = 0, into = el.outlineTree, { clear = true } = {}) {
+  if (clear && into === el.outlineTree) into.innerHTML = "";
 
   if (!node.name && node.type === "tree") {
     for (const child of sortChildren(node)) {
-      if (nodeVisible(child)) renderOutline(child, 0, into);
+      if (nodeVisible(child)) renderOutline(child, 0, into, { clear: false });
     }
     return;
   }
@@ -152,7 +152,9 @@ function renderOutline(node, depth = 0, into = el.outlineTree) {
     const kids = document.createElement("div");
     kids.className = "tree-children";
     kids.hidden = !openDefault;
-    for (const child of sortChildren(node)) renderOutline(child, depth + 1, kids);
+    for (const child of sortChildren(node)) {
+      renderOutline(child, depth + 1, kids, { clear: false });
+    }
     wrap.appendChild(kids);
     row.addEventListener("click", () => {
       kids.hidden = !kids.hidden;
