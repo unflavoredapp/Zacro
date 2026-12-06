@@ -90,12 +90,13 @@ struct VirtualPad: View {
                         y = y / len * r
                     }
                     offset = CGSize(width: x, height: y)
+                    // Web: move.z += -joy.dy (stick up → forward), move.x += joy.dx
                     let nx = Float(x / r)
                     let ny = Float(y / r)
-                    engine.moveInput.forward = ny < -0.35
-                    engine.moveInput.back = ny > 0.35
-                    engine.moveInput.left = nx < -0.35
-                    engine.moveInput.right = nx > 0.35
+                    engine.moveInput.forward = ny < -0.3
+                    engine.moveInput.back = ny > 0.3
+                    engine.moveInput.left = nx < -0.3
+                    engine.moveInput.right = nx > 0.3
                     engine.moveInput.sprint = len > r * 0.85
                 }
                 .onEnded { _ in

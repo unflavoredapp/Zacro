@@ -32,10 +32,11 @@ final class Player {
         position + SIMD3(0, 1.62, 0)
     }
 
+    /// Matches web `player.js` / Three.js YXZ camera (look down −Z at yaw 0).
     var lookDirection: SIMD3<Float> {
         let cp = cos(pitch)
         return simd_normalize(SIMD3(
-            sin(yaw) * cp,
+            -sin(yaw) * cp,
             sin(pitch),
             -cos(yaw) * cp
         ))
@@ -75,8 +76,9 @@ final class Player {
 
     func updateMovement(dt: Float, input: MoveInput, world: World) {
         let speed: Float = input.sprint ? 6.2 : 4.2
-        let forward = SIMD3(sin(yaw), 0, -cos(yaw))
-        let right = SIMD3(cos(yaw), 0, sin(yaw))
+        // Same basis as web `player.js` (forward / right relative to yaw)
+        let forward = SIMD3(-sin(yaw), 0, -cos(yaw))
+        let right = SIMD3(cos(yaw), 0, -sin(yaw))
         var wish = SIMD3<Float>(0, 0, 0)
         if input.forward { wish += forward }
         if input.back { wish -= forward }
@@ -146,9 +148,11 @@ final class Player {
         return false
     }
 
+    /// Screen-space delta in points (finger right/down = positive), same as web `lookDelta`.
     func applyLook(dx: Float, dy: Float) {
-        yaw += dx
-        pitch = max(-1.45, min(1.45, pitch + dy))
+        yaw -= dx
+        pitch -= dy
+        pitch = max(-1.4, min(1.4, pitch))
     }
 
     struct MoveInput {
