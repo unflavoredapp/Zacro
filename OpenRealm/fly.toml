@@ -1,4 +1,4 @@
-app = "lastlight-server"
+app = "openrealm-server"
 primary_region = "ord"
 
 [build]
