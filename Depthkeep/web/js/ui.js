@@ -47,6 +47,7 @@ export class UI {
   }
 
   showTitle(hasSave) {
+    this.game.input.exitPointerLock();
     this.els.title.classList.remove('hidden');
     this.els.hud.classList.add('hidden');
     this.els.touch.classList.add('hidden');
@@ -64,6 +65,8 @@ export class UI {
     const open = force ?? this.els.menu.classList.contains('hidden');
     this.els.menu.classList.toggle('hidden', !open);
     if (open) {
+      // Release mouse capture so Craft & Pack controls are clickable.
+      this.game.input.exitPointerLock();
       this.renderCraft();
       this.renderPack();
     }

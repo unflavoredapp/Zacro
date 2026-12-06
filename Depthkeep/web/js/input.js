@@ -23,6 +23,7 @@ export class Input {
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
 
     window.addEventListener('mousedown', (e) => {
+      if (this._isUiTarget(e.target)) return;
       if (e.button === 0) this.mineHeld = true;
       if (e.button === 2) {
         e.preventDefault();
@@ -32,7 +33,9 @@ export class Input {
     window.addEventListener('mouseup', (e) => {
       if (e.button === 0) this.mineHeld = false;
     });
-    window.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('contextmenu', (e) => {
+      if (!this._isUiTarget(e.target)) e.preventDefault();
+    });
     window.addEventListener('mousemove', (e) => {
       if (!this.pointerLocked) return;
       this.look.x += e.movementX * 0.0025;
@@ -145,12 +148,36 @@ export class Input {
     return { x, y };
   }
 
+  _isUiTarget(el) {
+    return !!el?.closest?.(
+      '#hud button, #hud .hotbar, #hud .action-row, #menu, #title, #touch .stick, #touch .look-pad',
+    );
+  }
+
   requestPointerLock(canvas) {
-    canvas.addEventListener('click', () => {
-      if (!('ontouchstart' in window)) canvas.requestPointerLock?.();
+    this._lockCanvas = canvas;
+    canvas.addEventListener('click', (e) => {
+      if ('ontouchstart' in window) return;
+      // Only lock when the click is on the game canvas itself (not HUD overlays).
+      if (e.target !== canvas) return;
+      canvas.requestPointerLock?.();
     });
     document.addEventListener('pointerlockchange', () => {
       this.pointerLocked = document.pointerLockElement === canvas;
     });
+  }
+
+  exitPointerLock() {
+    if (document.pointerLockElement) {
+      document.exitPointerLock?.();
+    }
+    this.pointerLocked = false;
+  }
+
+  /** Mouse-look only while locked; desktop without lock still mines via buttons. */
+  ensurePointerLock() {
+    const canvas = this._lockCanvas;
+    if (!canvas || 'ontouchstart' in window) return;
+    if (!document.pointerLockElement) canvas.requestPointerLock?.();
   }
 }

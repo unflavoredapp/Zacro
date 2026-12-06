@@ -179,32 +179,16 @@ jobs:
           SIGNED: ${{ steps.signing.outputs.signed }}
           APP_REL: ${{ steps.build.outputs.app }}
           MODE: ${{ steps.build.outputs.mode }}
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
         run: |
           set -euo pipefail
           mkdir -p build
           APP="$APP_REL"
           test -d "$APP"
+          REPO_ROOT="$(git rev-parse --show-toplevel)"
 
-          if [ "${SIGNED}" = "true" ] && [ -d build/Depthkeep.xcarchive ]; then
-            python3 - <<'PY'
-import pathlib
-team = """${{ secrets.APPLE_DEVELOPMENT_TEAM }}""".strip()
-pathlib.Path("build/ExportOptions.plist").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>method</key>
-  <string>ad-hoc</string>
-  <key>signingStyle</key>
-  <string>manual</string>
-  <key>teamID</key>
-  <string>{team}</string>
-  <key>compileBitcode</key>
-  <false/>
-</dict>
-</plist>
-""")
-PY
+          if [ "${SIGNED}" = "true" ] && [ -d build/Depthkeep.xcarchive ] && [ -n "${APPLE_DEVELOPMENT_TEAM:-}" ]; then
+            "$REPO_ROOT/scripts/write-export-options.sh" build/ExportOptions.plist "$APPLE_DEVELOPMENT_TEAM" ad-hoc
             if xcodebuild -exportArchive \
               -archivePath build/Depthkeep.xcarchive \
               -exportPath build/export \
@@ -220,9 +204,7 @@ PY
             echo "exportArchive failed; packaging Payload IPA from archive app."
           fi
 
-          REPO_ROOT="$(git rev-parse --show-toplevel)"
           "$REPO_ROOT/scripts/package-ipa.sh" "$APP" "$PWD/build/Depthkeep.ipa"
-          # Annotate build flavor for consumers
           {
             echo "mode=${MODE}"
             echo "signed=${SIGNED}"
