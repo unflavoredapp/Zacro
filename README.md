@@ -1,61 +1,28 @@
-# Depthkeep
+# Zacro — MYTHRA
 
-An original **mobile dig-and-defend** game inspired by classic voxel survival (CastleMiner Z–style fantasy): mine a world, raise a keep, craft better tools, and hold out against the night horde.
+Home of **MYTHRA** (Depthkeep), an original mobile dig-and-defend voxel survival game.
 
-This is **not** affiliated with DigitalDNA Games or CastleMiner.
-
-## Play (web / iPhone Safari)
+## Play (web)
 
 ```bash
 cd Depthkeep/web
 npm start
 ```
 
-Open `http://127.0.0.1:8765` — on iPhone, use **Share → Add to Home Screen** for a full-screen app feel.
+Open `http://127.0.0.1:8765`.
 
-### Controls
-
-| Input | Action |
-| --- | --- |
-| Left stick (touch) / WASD | Move |
-| Drag right side / mouse look | Look |
-| Hold Mine / LMB | Dig or melee |
-| Place / RMB | Place selected block |
-| Jump / Space | Jump |
-| Hotbar taps / 1–6 | Select item |
-| Menu / E | Craft & pack |
-
-## iOS native shell
-
-`Depthkeep/ios/Depthkeep` is a thin SwiftUI + `WKWebView` host that loads the bundled `web/` game. Open `Depthkeep.xcodeproj` in Xcode on a Mac, pick your team, and Run on a device/simulator — or archive an IPA.
+## iOS shell
 
 ```bash
-./scripts/generate-xcode.sh
-open Depthkeep/ios/Depthkeep/Depthkeep.xcodeproj
+bash Depthkeep/ios/sync-web.sh
+open Depthkeep/ios/Depthkeep.xcodeproj
 ```
 
-Portrait-only, requires iOS 16+.
+Or use `./scripts/generate-xcode.sh` / `./scripts/package-ipa.sh` when packaging an unsigned IPA via CI.
 
-## Save data
+## What’s included
 
-Progress auto-saves in `localStorage` (web) / WebView storage (iOS) on this device.
-
-## GitHub Actions → IPA
-
-Every push/PR runs `.github/workflows/ios.yml` on `macos-14` and uploads a **`Depthkeep-IPA`** artifact containing `Depthkeep.ipa`.
-
-| Mode | When | Result |
-| --- | --- | --- |
-| Signed ad-hoc | Secrets below are set | Installable IPA via `xcodebuild -exportArchive` |
-| Unsigned payload | No signing secrets | `Payload/*.app` zipped as `.ipa` (resign locally / with your cert before device install) |
-
-### Optional signing secrets
-
-| Secret | Purpose |
-| --- | --- |
-| `APPLE_CERTIFICATE_BASE64` | Base64-encoded `.p12` distribution/dev cert |
-| `APPLE_CERTIFICATE_PASSWORD` | Password for the `.p12` |
-| `APPLE_PROVISIONING_PROFILE_BASE64` | Base64-encoded `.mobileprovision` |
-| `APPLE_DEVELOPMENT_TEAM` | Apple Developer Team ID |
-
-Download the IPA from the workflow run’s **Artifacts** section.
+- Full catalog (shapes / materials), biomes, survival modes
+- Construction projects (multi-stage blueprints → stamped structures)
+- Level / XP progression
+- Atmosphere: forest fog, canopy & blob shadows, break particles, foliage wind, night lighting
