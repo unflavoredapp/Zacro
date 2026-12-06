@@ -1,40 +1,23 @@
-# Xcode
-**/DerivedData/
-**/build/
-**/*.xcworkspace/
-**/xcuserdata/
-**/*.xcuserstate
-**/*.ipa
-**/*.dSYM
-**/*.dSYM.zip
-
-# Allow the checked-in MYTHRA Xcode project; ignore other generated projects
-**/*.xcodeproj/
-!Depthkeep/ios/Depthkeep.xcodeproj/
-!Depthkeep/ios/Depthkeep.xcodeproj/**
-
-# Legacy nested Resources path (pre-MYTHRA layout)
-Depthkeep/ios/Depthkeep/Depthkeep/Resources/web/
-
-# Node
-**/node_modules/
-
-# macOS
-.DS_Store
-**/.DS_Store
-
-# SwiftPM
-.build/
-.swiftpm/
-
-# Signing
-*.p12
-*.mobileprovision
-AuthKey_*.p8
-
 # .NET / Godot (OpenRealm)
 **/bin/
 **/obj/
 **/.godot/
 **/.mono/
 OpenRealm/**/export/
+*.user
+*.csproj.user
+*.db
+*.db-shm
+*.db-wal
+
+# macOS
+.DS_Store
+**/.DS_Store
+
+# Node (legacy)
+**/node_modules/
+
+# Signing
+*.p12
+*.mobileprovision
+AuthKey_*.p8

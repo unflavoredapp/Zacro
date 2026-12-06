@@ -1,0 +1,36 @@
+name: OpenRealm
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    name: Build server + Godot client
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Build LastLight.Common + Server
+        run: |
+          dotnet build OpenRealm/LastLight.Server/LastLight.Server.csproj -c Release
+
+      - name: Build Godot C# client
+        run: |
+          dotnet build OpenRealm/godot-client/LastLight.GodotClient.csproj -c Release
+
+      - name: Verify map data present
+        run: |
+          test -f OpenRealm/godot-client/Data/Rooms.json
+          test -f OpenRealm/godot-client/Data/Maps/map_nexus_plaza.json
+          test -f OpenRealm/godot-client/project.godot
+          grep -q 'Map Editor' OpenRealm/godot-client/src/MainMenu.cs
+          echo "OpenRealm smoke OK"
