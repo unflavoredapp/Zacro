@@ -38,9 +38,8 @@ jobs:
   build-ipa:
     name: Build IPA
     runs-on: macos-14
-    # Independent of web-smoke. Prefer pull_request: this repo cancels
-    # redundant push workflows when a PR run is also queued for the branch.
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    # Independent of web-smoke. Run on every event — this repo cancels either
+    # the push or the PR twin as "redundant", so IPA must be on both.
     steps:
       - uses: actions/checkout@v4
 
