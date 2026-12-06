@@ -372,8 +372,9 @@ export class Player {
    * syncCamera runs immediately so WKWebView touch isn't a frame behind chunk work.
    */
   lookDelta(dx, dy, touch = false) {
-    const sx = touch ? 0.0072 : 0.005;
-    const sy = touch ? 0.0058 : 0.004;
+    // Touch uses higher sens so WKWebView turns feel 1:1 (low sens reads as lag)
+    const sx = touch ? 0.0085 : 0.005;
+    const sy = touch ? 0.0068 : 0.004;
     this.yaw -= dx * sx;
     this.pitch -= dy * sy;
     this.pitch = Math.max(-1.4, Math.min(1.4, this.pitch));

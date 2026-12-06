@@ -417,9 +417,22 @@ function applyJoyStick(clientX, clientY) {
     dx = (dx / len) * max;
     dy = (dy / len) * max;
   }
+  let nx = dx / max;
+  let ny = dy / max;
+  // Deadzone so tiny finger jitter doesn't crawl the player
+  const dead = 0.14;
+  const mag = Math.hypot(nx, ny);
+  if (mag < dead) {
+    nx = 0;
+    ny = 0;
+  } else {
+    const scale = (mag - dead) / (1 - dead);
+    nx = (nx / mag) * scale;
+    ny = (ny / mag) * scale;
+  }
   // Screen up is negative dy → forward (move.z+). Right → strafe right (move.x+).
-  joy.dx = dx / max;
-  joy.dy = dy / max;
+  joy.dx = nx;
+  joy.dy = ny;
   // Visual knob stays relative to the HUD joystick even when origin is the finger
   const rect = joyEl.getBoundingClientRect();
   const kx = Math.max(-max, Math.min(max, clientX - (rect.left + rect.width / 2)));
@@ -427,23 +440,33 @@ function applyJoyStick(clientX, clientY) {
   knobEl.style.transform = `translate(${kx}px,${ky}px)`;
 }
 
-function startJoy(e) {
-  e.preventDefault();
-  e.stopPropagation();
-  markInput();
-  joy.active = true;
-  joy.id = e.pointerId;
-  joyOriginFromEvent(e);
-  applyJoyStick(e.clientX, e.clientY);
+function capturePointer(e) {
+  const el = canvas || document.documentElement;
   try {
-    (e.currentTarget || joyEl).setPointerCapture?.(e.pointerId);
+    el.setPointerCapture?.(e.pointerId);
   } catch {
     try {
-      joyEl.setPointerCapture(e.pointerId);
+      joyEl.setPointerCapture?.(e.pointerId);
     } catch {
       /* older WebKit */
     }
   }
+}
+
+function startJoy(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  markInput();
+  // Don't let a leftover look drag steal this finger
+  if (lookState.id === e.pointerId) {
+    lookState.active = false;
+    lookState.id = null;
+  }
+  joy.active = true;
+  joy.id = e.pointerId;
+  joyOriginFromEvent(e);
+  applyJoyStick(e.clientX, e.clientY);
+  capturePointer(e);
 }
 
 const ptrOpts = { passive: false };
@@ -505,16 +528,14 @@ function onLookStart(e) {
   }
   e.preventDefault();
   markInput();
+  // Don't let a leftover stick claim steal look
+  if (joy.id === e.pointerId) joyReset(e);
   lookState.active = true;
   lookState.id = e.pointerId;
   lookState.touch = touchLike;
   lookState.x = e.clientX;
   lookState.y = e.clientY;
-  try {
-    (canvas || document.documentElement).setPointerCapture?.(e.pointerId);
-  } catch {
-    /* ignore */
-  }
+  capturePointer(e);
 }
 function onLookMove(e) {
   // Virtual left-pad stick
@@ -581,8 +602,21 @@ function frame(now) {
     player.move.x = mx;
     player.move.z = mz;
 
-    // Apply look orientation before heavy chunk work so aiming stays snappy on iOS
+    const moving = Math.hypot(mx, mz) > 0.08 || joy.active;
+    const looking = lookState.active;
+    const inputBusy = looking || moving || performance.now() - lastInputAt < 80;
+
+    // Stand ring first so physics never waits on outer mesh (cuts look/move hitch)
+    world.ensureRadius(player.pos.x, player.pos.z, 1, true);
     player.syncCamera();
+    player.update(dt);
+    player.updateGrenades(dt, monsters);
+
+    // Stream world after physics. Always stream while walking; while only looking,
+    // skip outer mesh so turn input stays immediate.
+    if (moving || !looking) {
+      world.updateChunks(player.pos.x, player.pos.z, player.loadRadius?.() ?? 2);
+    }
 
     dayTime = (dayTime + dt / 180) % 1; // ~3 min full cycle
     const night = isNight();
@@ -594,7 +628,8 @@ function frame(now) {
       player.health = Math.min(player.maxHealth, player.health + 20);
     }
     wasNight = night;
-    applySky();
+    // Sky/lighting every other frame while turning keeps GPU free for presents
+    if (!looking || (frame._skyTick = !frame._skyTick)) applySky();
     player.noteExploreDistance?.();
 
     // Storm flashes at night
@@ -613,26 +648,25 @@ function frame(now) {
       if (player.tryFire(monsters)) viewmodel.pulseFire();
     }
 
-    // While the player is actively aiming/strafing, keep only the stand ring in sync
-    // so chunk meshing doesn't stall look/move for a frame (feels like input lag on iPhones).
-    const inputBusy = lookState.active || joy.active || performance.now() - lastInputAt < 90;
-    if (inputBusy) {
-      world.ensureRadius(player.pos.x, player.pos.z, 1, true);
-    } else {
-      world.updateChunks(player.pos.x, player.pos.z, player.loadRadius?.() ?? 2);
-    }
-    player.update(dt);
-    player.updateGrenades(dt, monsters);
-    atmosphere.update(dt, player, world);
     viewmodel.setMode(player.viewMode());
-    viewmodel.update(dt, Math.hypot(player.move.x, player.move.z) > 0.1, player.yaw);
-    monsters.update(dt, player, night);
+    viewmodel.update(dt, moving, player.yaw);
 
-    // Look-at target label (CMZ style)
-    const origin = camera.position;
-    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-    const aim = world.raycast(origin, dir, 7);
-    ui.setLookAt(aim ? blockLookName(world.get(aim.x, aim.y, aim.z)) : "");
+    // Defer AI / atmosphere slightly while the player is mid-look so turns stay snappy
+    if (!looking || !inputBusy) {
+      atmosphere.update(dt, player, world);
+      monsters.update(dt, player, night);
+    } else if ((frame._aiTick = !frame._aiTick)) {
+      atmosphere.update(dt, player, world);
+      monsters.update(dt, player, night);
+    }
+
+    // Look-at label is a no-op in UI today — skip the raycast while turning
+    if (!looking) {
+      const origin = camera.position;
+      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      const aim = world.raycast(origin, dir, 7);
+      ui.setLookAt(aim ? blockLookName(world.get(aim.x, aim.y, aim.z)) : "");
+    }
     ui.update(dt);
 
     saveAcc += dt;
