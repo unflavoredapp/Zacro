@@ -15,38 +15,51 @@ struct CraftSheet: View {
                 .pickerStyle(.segmented)
 
                 ScrollView {
-                    LazyVStack(spacing: 8) {
+                    LazyVStack(spacing: 10) {
                         ForEach(CraftCatalog.recipes.filter { $0.category == category }) { recipe in
+                            let ok = canCraft(recipe)
                             Button {
                                 engine.craft(recipe)
                             } label: {
-                                HStack {
+                                HStack(alignment: .top) {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(recipe.name)
-                                            .font(.system(size: 16, weight: .semibold, design: .rounded))
+                                            .font(.system(size: 17, weight: .semibold, design: .rounded))
                                             .foregroundStyle(.primary)
                                         Text(recipe.blurb)
-                                            .font(.system(size: 12, design: .rounded))
+                                            .font(.system(size: 13, design: .rounded))
                                             .foregroundStyle(.secondary)
                                         Text(costText(recipe))
-                                            .font(.system(size: 11, design: .monospaced))
-                                            .foregroundStyle(canCraft(recipe) ? .green : .red.opacity(0.8))
+                                            .font(.system(size: 12, design: .monospaced))
+                                            .foregroundStyle(ok ? Color.green : Color.red.opacity(0.85))
                                     }
-                                    Spacer()
-                                    Text("×\(recipe.resultCount)")
-                                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                                    Spacer(minLength: 8)
+                                    VStack(alignment: .trailing, spacing: 6) {
+                                        Text("×\(recipe.resultCount)")
+                                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                                            .foregroundStyle(.secondary)
+                                        Text(ok ? "Craft" : "Need mats")
+                                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                            .foregroundStyle(ok ? .white : .secondary)
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 6)
+                                            .background(ok ? Color.orange.opacity(0.9) : Color(.tertiarySystemFill))
+                                            .clipShape(Capsule())
+                                    }
                                 }
-                                .padding(12)
+                                .padding(14)
                                 .background(Color(.secondarySystemBackground))
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
                             }
-                            .disabled(!canCraft(recipe))
+                            .buttonStyle(.plain)
+                            .disabled(!ok)
                         }
                     }
                 }
             }
             .padding()
             .navigationTitle("Craft")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { engine.showCraft = false }
@@ -92,6 +105,7 @@ struct PauseSheet: View {
                         .foregroundStyle(.white)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
+                .buttonStyle(.plain)
 
                 Button {
                     engine.save()
@@ -104,6 +118,7 @@ struct PauseSheet: View {
                         .background(Color(.secondarySystemBackground))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
+                .buttonStyle(.plain)
 
                 Button {
                     onRestart()
@@ -115,6 +130,7 @@ struct PauseSheet: View {
                         .background(Color(.secondarySystemBackground))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
+                .buttonStyle(.plain)
 
                 Spacer()
             }

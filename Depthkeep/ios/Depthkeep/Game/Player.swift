@@ -14,12 +14,15 @@ final class Player {
     var inventory: [String: Int] = [
         "plank": 32,
         "brick": 16,
+        "wood": 8,
+        "dirt": 16,
+        "stone": 12,
         "pick_wood": 1,
         "sword_wood": 1,
         "ammo": 40,
         "lantern": 2,
     ]
-    var hotbar: [String?] = ["pick_wood", "sword_wood", "plank", "brick", "lantern", "dirt", "stone", nil]
+    var hotbar: [String?] = ["pick_wood", "sword_wood", "plank", "brick", "lantern", "dirt", "stone", "wood"]
     var hotbarIndex = 0
     var digProgress: Float = 0
     var digTarget: SIMD3<Int>?

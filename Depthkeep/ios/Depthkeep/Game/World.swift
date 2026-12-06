@@ -70,7 +70,6 @@ final class World {
     @discardableResult
     func setBlock(x: Int, y: Int, z: Int, id: BlockID) -> Bool {
         guard y >= 0, y < World.worldHeight else { return false }
-        if id != .air, getBlock(x: x, y: y, z: z) == .bedrock { return false }
         ensureChunk(cx: floorDiv(x, World.chunkSize), cz: floorDiv(z, World.chunkSize))
         let key = chunkKey(x: x, z: z)
         guard let chunk = chunks[key] else { return false }
@@ -78,7 +77,16 @@ final class World {
         let lz = z - key.cz * World.chunkSize
         if chunk.get(lx, y, lz) == .bedrock && id != .bedrock { return false }
         chunk.set(lx, y, lz, id)
+        // Neighbor chunks may need remesh for shared faces
+        if lx == 0 { markDirty(cx: key.cx - 1, cz: key.cz) }
+        if lx == World.chunkSize - 1 { markDirty(cx: key.cx + 1, cz: key.cz) }
+        if lz == 0 { markDirty(cx: key.cx, cz: key.cz - 1) }
+        if lz == World.chunkSize - 1 { markDirty(cx: key.cx, cz: key.cz + 1) }
         return true
+    }
+
+    private func markDirty(cx: Int, cz: Int) {
+        chunks[ChunkKey(cx: cx, cz: cz)]?.dirty = true
     }
 
     func isSolid(x: Int, y: Int, z: Int) -> Bool {
@@ -97,6 +105,7 @@ final class World {
             chunk.node?.removeFromParentNode()
         }
         chunks.removeAll()
+        keepPlaced = false
     }
 
     func ensureAround(playerX: Float, playerZ: Float) {
@@ -111,11 +120,18 @@ final class World {
         for key in needed where chunks[key] == nil {
             generateChunk(cx: key.cx, cz: key.cz)
         }
+        // After origin chunk exists, stamp the keep once using world coords
+        if chunks[ChunkKey(cx: 0, cz: 0)] != nil, !keepPlaced {
+            placeKeepWorld()
+            keepPlaced = true
+        }
         for key in Array(chunks.keys) where !needed.contains(key) {
             chunks[key]?.node?.removeFromParentNode()
             chunks.removeValue(forKey: key)
         }
     }
+
+    private var keepPlaced = false
 
     func ensureChunk(cx: Int, cz: Int) {
         let key = ChunkKey(cx: cx, cz: cz)
@@ -153,9 +169,10 @@ final class World {
                     chunk.set(lx, y, lz, id)
                 }
 
-                // Trees
+                // Trees — keep courtyard clear
+                let nearKeep = abs(wx) <= 6 && abs(wz) <= 6
                 let treeChance = noise.noise2D(Float(wx) * 0.7 + 9, Float(wz) * 0.7 + 3)
-                if treeChance > 0.86 && abs(wx) + abs(wz) > 8 {
+                if !nearKeep && treeChance > 0.88 {
                     let trunkH = 3 + Int(treeChance * 3)
                     for t in 1...trunkH {
                         if h + t < World.worldHeight {
@@ -182,37 +199,51 @@ final class World {
             }
         }
 
-        // Spawn keep courtyard near origin
-        if cx == 0 && cz == 0 {
-            placeKeep(in: chunk)
-        }
-
         chunks[ChunkKey(cx: cx, cz: cz)] = chunk
     }
 
-    private func placeKeep(in chunk: Chunk) {
+    /// Courtyard keep centered on origin, stamped in world space across chunks.
+    private func placeKeepWorld() {
+        // Flatten a pad around origin to a consistent floor height
         let cy = World.surfaceBase
         keepCore = SIMD3(0, cy, 0)
-        for z in -4...4 {
-            for x in -4...4 {
-                let lx = x
-                let lz = z
-                if lx < 0 || lx >= World.chunkSize || lz < 0 || lz >= World.chunkSize { continue }
-                chunk.set(lx, cy, lz, .plank)
-                if abs(x) == 4 || abs(z) == 4 {
-                    for y in 1...3 {
-                        chunk.set(lx, cy + y, lz, .brick)
+        for z in -5...5 {
+            for x in -5...5 {
+                // Clear above pad, fill floor
+                for y in (cy + 1)..<min(cy + 8, World.worldHeight) {
+                    setBlock(x: x, y: y, z: z, id: .air)
+                }
+                for y in 1...cy {
+                    if y == cy {
+                        setBlock(x: x, y: y, z: z, id: .plank)
+                    } else if y > cy - 3 {
+                        setBlock(x: x, y: y, z: z, id: .dirt)
                     }
                 }
             }
         }
-        // Gate opening
-        for y in 1...2 {
-            chunk.set(0, cy + y, 4, .air)
-            chunk.set(1, cy + y, 4, .air)
-            chunk.set(-1, cy + y, 4, .air)
+        // Walls
+        for z in -5...5 {
+            for x in -5...5 {
+                let edge = abs(x) == 5 || abs(z) == 5
+                guard edge else { continue }
+                for y in 1...3 {
+                    setBlock(x: x, y: cy + y, z: z, id: .brick)
+                }
+                // Crenellations
+                if (x + z) % 2 == 0 {
+                    setBlock(x: x, y: cy + 4, z: z, id: .brick)
+                }
+            }
         }
-        chunk.set(0, cy + 1, 0, .lantern)
+        // South gate (positive Z)
+        for y in 1...2 {
+            for x in -1...1 {
+                setBlock(x: x, y: cy + y, z: 5, id: .air)
+            }
+        }
+        setBlock(x: 0, y: cy + 1, z: 0, id: .lantern)
+        setBlock(x: -3, y: cy + 1, z: -3, id: .loot)
     }
 
     // MARK: - Meshing
@@ -229,18 +260,19 @@ final class World {
     }
 
     private func buildMesh(for chunk: Chunk) -> SCNNode {
-        var positions: [SCNVector3] = []
-        var normals: [SCNVector3] = []
-        var colors: [SCNVector4] = []
-        var indices: [Int32] = []
+        var positions: [Float] = []
+        var normals: [Float] = []
+        var colors: [Float] = []
+        var indices: [UInt32] = []
 
-        let faces: [(Int, Int, Int, SCNVector3)] = [
-            (0, 1, 0, SCNVector3(0, 1, 0)),   // +Y
-            (0, -1, 0, SCNVector3(0, -1, 0)), // -Y
-            (1, 0, 0, SCNVector3(1, 0, 0)),   // +X
-            (-1, 0, 0, SCNVector3(-1, 0, 0)), // -X
-            (0, 0, 1, SCNVector3(0, 0, 1)),   // +Z
-            (0, 0, -1, SCNVector3(0, 0, -1)), // -Z
+        let faces: [(Int, Int, Int, Float, Float, Float, Float)] = [
+            // dx,dy,dz, nx,ny,nz, shade
+            (0, 1, 0, 0, 1, 0, 1.0),
+            (0, -1, 0, 0, -1, 0, 0.45),
+            (1, 0, 0, 1, 0, 0, 0.78),
+            (-1, 0, 0, -1, 0, 0, 0.72),
+            (0, 0, 1, 0, 0, 1, 0.88),
+            (0, 0, -1, 0, 0, -1, 0.82),
         ]
 
         for lz in 0..<World.chunkSize {
@@ -248,43 +280,46 @@ final class World {
                 for lx in 0..<World.chunkSize {
                     let id = chunk.get(lx, y, lz)
                     guard id != .air, let def = BlockCatalog.def(id) else { continue }
-                    let wx = lx
-                    let wy = y
-                    let wz = lz
                     for face in faces {
-                        let nx = wx + face.0
-                        let ny = wy + face.1
-                        let nz = wz + face.2
+                        let nx = lx + face.0
+                        let ny = y + face.1
+                        let nz = lz + face.2
                         let neighbor: BlockID
                         if nx >= 0, nx < World.chunkSize, nz >= 0, nz < World.chunkSize, ny >= 0, ny < World.worldHeight {
                             neighbor = chunk.get(nx, ny, nz)
                         } else {
-                            let gx = chunk.cx * World.chunkSize + nx
-                            let gz = chunk.cz * World.chunkSize + nz
-                            neighbor = getBlock(x: gx, y: ny, z: gz)
+                            neighbor = getBlock(
+                                x: chunk.cx * World.chunkSize + nx,
+                                y: ny,
+                                z: chunk.cz * World.chunkSize + nz
+                            )
                         }
                         if BlockCatalog.isOpaque(neighbor) { continue }
-                        if neighbor != .air && BlockCatalog.isSolid(neighbor) && BlockCatalog.isOpaque(neighbor) { continue }
-                        if neighbor == id && id == .leaves { continue }
 
-                        let shade: Float
-                        switch (face.0, face.1, face.2) {
-                        case (0, 1, 0): shade = 1.0
-                        case (0, -1, 0): shade = 0.45
-                        case (1, 0, 0), (-1, 0, 0): shade = 0.75
-                        default: shade = 0.85
-                        }
-                        let c = def.color
                         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-                        c.getRed(&r, green: &g, blue: &b, alpha: &a)
-                        if id == .glass { a = 0.45 }
-                        let color = SCNVector4(Float(r) * shade, Float(g) * shade, Float(b) * shade, Float(a))
+                        def.color.getRed(&r, green: &g, blue: &b, alpha: &a)
+                        // Checker variation for terrain readability
+                        let checker = ((lx + y + lz) & 1) == 0 ? 1.0 : 0.92
+                        let shade = face.6 * Float(checker)
+                        if id == .glass { a = 0.4 }
+                        else if id == .leaves { a = 0.85 }
+                        else { a = 1 }
 
-                        let verts = faceVertices(x: Float(wx), y: Float(wy), z: Float(wz), normal: face.3)
-                        let base = Int32(positions.count)
-                        positions.append(contentsOf: verts)
-                        normals.append(contentsOf: Array(repeating: face.3, count: 4))
-                        colors.append(contentsOf: Array(repeating: color, count: 4))
+                        let verts = faceVertices(
+                            x: Float(lx), y: Float(y), z: Float(lz),
+                            nx: face.3, ny: face.4, nz: face.5
+                        )
+                        let base = UInt32(positions.count / 3)
+                        for v in verts {
+                            positions.append(contentsOf: [v.0, v.1, v.2])
+                            normals.append(contentsOf: [face.3, face.4, face.5])
+                            colors.append(contentsOf: [
+                                Float(r) * shade,
+                                Float(g) * shade,
+                                Float(b) * shade,
+                                Float(a),
+                            ])
+                        }
                         indices.append(contentsOf: [base, base + 1, base + 2, base, base + 2, base + 3])
                     }
                 }
@@ -294,50 +329,60 @@ final class World {
         let node = SCNNode()
         guard !positions.isEmpty else { return node }
 
-        let src = SCNGeometrySource(vertices: positions)
-        let nrm = SCNGeometrySource(normals: normals)
-        let colData = Data(bytes: colors, count: colors.count * MemoryLayout<SCNVector4>.size)
-        let col = SCNGeometrySource(
-            data: colData,
-            semantic: .color,
-            vectorCount: colors.count,
-            usesFloatComponents: true,
-            componentsPerVector: 4,
-            bytesPerComponent: MemoryLayout<Float>.size,
-            dataOffset: 0,
-            dataStride: MemoryLayout<SCNVector4>.size
+        let posData = Data(bytes: positions, count: positions.count * MemoryLayout<Float>.size)
+        let nrmData = Data(bytes: normals, count: normals.count * MemoryLayout<Float>.size)
+        let colData = Data(bytes: colors, count: colors.count * MemoryLayout<Float>.size)
+        let src = SCNGeometrySource(
+            data: posData, semantic: .vertex, vectorCount: positions.count / 3,
+            usesFloatComponents: true, componentsPerVector: 3, bytesPerComponent: MemoryLayout<Float>.size,
+            dataOffset: 0, dataStride: MemoryLayout<Float>.size * 3
         )
-        let element = SCNGeometryElement(indices: indices, primitiveType: .triangles)
+        let nrm = SCNGeometrySource(
+            data: nrmData, semantic: .normal, vectorCount: normals.count / 3,
+            usesFloatComponents: true, componentsPerVector: 3, bytesPerComponent: MemoryLayout<Float>.size,
+            dataOffset: 0, dataStride: MemoryLayout<Float>.size * 3
+        )
+        let col = SCNGeometrySource(
+            data: colData, semantic: .color, vectorCount: colors.count / 4,
+            usesFloatComponents: true, componentsPerVector: 4, bytesPerComponent: MemoryLayout<Float>.size,
+            dataOffset: 0, dataStride: MemoryLayout<Float>.size * 4
+        )
+        let indexData = Data(bytes: indices, count: indices.count * MemoryLayout<UInt32>.size)
+        let element = SCNGeometryElement(
+            data: indexData, primitiveType: .triangles,
+            primitiveCount: indices.count / 3, bytesPerIndex: MemoryLayout<UInt32>.size
+        )
         let geo = SCNGeometry(sources: [src, nrm, col], elements: [element])
         let mat = SCNMaterial()
-        mat.lightingModel = .lambert
+        mat.lightingModel = .blinn
         mat.isDoubleSided = false
+        mat.diffuse.contents = UIColor.white
         mat.transparencyMode = .aOne
         geo.materials = [mat]
         node.geometry = geo
         return node
     }
 
-    private func faceVertices(x: Float, y: Float, z: Float, normal: SCNVector3) -> [SCNVector3] {
+    private func faceVertices(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float) -> [(Float, Float, Float)] {
         let x0 = x, x1 = x + 1
         let y0 = y, y1 = y + 1
         let z0 = z, z1 = z + 1
-        if normal.y > 0.5 {
-            return [SCNVector3(x0, y1, z0), SCNVector3(x0, y1, z1), SCNVector3(x1, y1, z1), SCNVector3(x1, y1, z0)]
+        if ny > 0.5 {
+            return [(x0, y1, z0), (x0, y1, z1), (x1, y1, z1), (x1, y1, z0)]
         }
-        if normal.y < -0.5 {
-            return [SCNVector3(x0, y0, z1), SCNVector3(x0, y0, z0), SCNVector3(x1, y0, z0), SCNVector3(x1, y0, z1)]
+        if ny < -0.5 {
+            return [(x0, y0, z1), (x0, y0, z0), (x1, y0, z0), (x1, y0, z1)]
         }
-        if normal.x > 0.5 {
-            return [SCNVector3(x1, y0, z0), SCNVector3(x1, y1, z0), SCNVector3(x1, y1, z1), SCNVector3(x1, y0, z1)]
+        if nx > 0.5 {
+            return [(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)]
         }
-        if normal.x < -0.5 {
-            return [SCNVector3(x0, y0, z1), SCNVector3(x0, y1, z1), SCNVector3(x0, y1, z0), SCNVector3(x0, y0, z0)]
+        if nx < -0.5 {
+            return [(x0, y0, z1), (x0, y1, z1), (x0, y1, z0), (x0, y0, z0)]
         }
-        if normal.z > 0.5 {
-            return [SCNVector3(x0, y0, z1), SCNVector3(x1, y0, z1), SCNVector3(x1, y1, z1), SCNVector3(x0, y1, z1)]
+        if nz > 0.5 {
+            return [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
         }
-        return [SCNVector3(x1, y0, z0), SCNVector3(x0, y0, z0), SCNVector3(x0, y1, z0), SCNVector3(x1, y1, z0)]
+        return [(x1, y0, z0), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0)]
     }
 
     // MARK: - Raycast
@@ -358,12 +403,12 @@ final class World {
             let by = Int(floor(p.y))
             let bz = Int(floor(p.z))
             if isSolid(x: bx, y: by, z: bz) {
-                let nx = Int(floor(lastAir.x)) - bx
-                let ny = Int(floor(lastAir.y)) - by
-                let nz = Int(floor(lastAir.z)) - bz
-                let snx = abs(nx) >= abs(ny) && abs(nx) >= abs(nz) ? (nx > 0 ? 1 : -1) : 0
-                let sny = abs(ny) > abs(nx) && abs(ny) >= abs(nz) ? (ny > 0 ? 1 : -1) : 0
-                let snz = snx == 0 && sny == 0 ? (nz >= 0 ? 1 : -1) : 0
+                let dx = Int(floor(lastAir.x)) - bx
+                let dy = Int(floor(lastAir.y)) - by
+                let dz = Int(floor(lastAir.z)) - bz
+                let snx = abs(dx) >= abs(dy) && abs(dx) >= abs(dz) ? (dx >= 0 ? 1 : -1) : 0
+                let sny = abs(dy) > abs(dx) && abs(dy) >= abs(dz) ? (dy >= 0 ? 1 : -1) : 0
+                let snz = snx == 0 && sny == 0 ? (dz >= 0 ? 1 : -1) : 0
                 return Hit(x: bx, y: by, z: bz, nx: snx, ny: sny, nz: snz, distance: t)
             }
             lastAir = p

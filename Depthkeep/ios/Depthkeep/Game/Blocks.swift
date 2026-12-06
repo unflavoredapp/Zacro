@@ -93,6 +93,25 @@ enum ItemCatalog {
         "compass": .init(key: "compass", name: "Compass", place: nil, stack: 1, category: "tools", tool: nil, power: 0, view: "compass"),
     ]
 
+    /// Compact label that fits hotbar cells without colliding (e.g. Wood Pick vs Wood).
+    static func hotbarLabel(_ key: String) -> String {
+        switch key {
+        case "pick_wood": return "W.Pick"
+        case "pick_stone": return "S.Pick"
+        case "pick_iron": return "I.Pick"
+        case "sword_wood": return "Blade"
+        case "sword_iron": return "I.Blade"
+        case "lantern": return "Lamp"
+        case "plank": return "Plank"
+        case "brick": return "Brick"
+        case "ammo": return "Ammo"
+        case "pistol": return "Gun"
+        case "rifle": return "Rifle"
+        default:
+            return items[key]?.name ?? key
+        }
+    }
+
     static func emptyInventory() -> [String: Int] { [:] }
 }
 

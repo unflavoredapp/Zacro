@@ -37,36 +37,55 @@ final class GameEngine: ObservableObject {
     init(seed: UInt32 = UInt32.random(in: 1...9_999_999)) {
         world = World(seed: seed)
         setupScene()
-        world.ensureAround(playerX: player.position.x, playerZ: player.position.z)
-        let h = world.heightAt(x: 0, z: 0)
-        player.position = SIMD3(0.5, Float(h + 2), 0.5)
+        spawnAtKeepGate()
         world.rebuildDirtyMeshes(into: chunkRoot)
         loadIfPossible()
+        // After load, if save didn't place us, ensure we're not inside solid
+        unstickPlayer()
     }
 
     private func setupScene() {
         scene.rootNode.addChildNode(chunkRoot)
         scene.rootNode.addChildNode(entityRoot)
-        scene.background.contents = UIColor(rgb: 0x87b5d9)
-        scene.fogStartDistance = CGFloat(28)
-        scene.fogEndDistance = CGFloat(55)
-        scene.fogColor = UIColor(rgb: 0x87b5d9)
+        scene.background.contents = UIColor(rgb: 0x9ec8e8)
+        scene.fogStartDistance = CGFloat(40)
+        scene.fogEndDistance = CGFloat(70)
+        scene.fogColor = UIColor(rgb: 0x9ec8e8)
 
         let sun = SCNLight()
         sun.type = .directional
         sun.castsShadow = false
-        sun.intensity = CGFloat(900)
-        sun.color = UIColor(white: 1, alpha: 1)
+        sun.intensity = CGFloat(1100)
+        sun.color = UIColor(rgb: 0xfff2d6)
         sunLight.light = sun
-        sunLight.eulerAngles = SCNVector3(Float(-0.9), Float(0.4), Float(0))
+        sunLight.eulerAngles = SCNVector3(Float(-0.95), Float(0.55), Float(0))
         scene.rootNode.addChildNode(sunLight)
 
         let amb = SCNLight()
         amb.type = .ambient
-        amb.intensity = CGFloat(400)
-        amb.color = UIColor(rgb: 0xb0c4de)
+        amb.intensity = CGFloat(550)
+        amb.color = UIColor(rgb: 0xc5d8ee)
         ambientLight.light = amb
         scene.rootNode.addChildNode(ambientLight)
+    }
+
+    /// Outside the south gate, facing the courtyard (−Z).
+    func spawnAtKeepGate() {
+        world.ensureAround(playerX: 0.5, playerZ: 8)
+        let h = world.heightAt(x: 0, z: 8)
+        player.position = SIMD3(0.5, Float(h + 1) + 0.02, 8.5)
+        player.yaw = 0 // look −Z into the keep gate
+        player.pitch = -0.08
+        player.velocity = .zero
+    }
+
+    func unstickPlayer() {
+        let p = player.position
+        if world.isSolid(x: Int(floor(p.x)), y: Int(floor(p.y)), z: Int(floor(p.z)))
+            || world.isSolid(x: Int(floor(p.x)), y: Int(floor(p.y + 1.2)), z: Int(floor(p.z))) {
+            spawnAtKeepGate()
+            toast("Pulled you out of the walls.")
+        }
     }
 
     func update(dt: Float) {
@@ -119,9 +138,9 @@ final class GameEngine: ObservableObject {
         // Day cycle brightness
         let sunHeight = sin((dayTime - 0.25) * 2 * .pi)
         let dayAmt = max(0, sunHeight)
-        sunLight.light?.intensity = CGFloat(200 + dayAmt * 900)
-        ambientLight.light?.intensity = CGFloat(120 + dayAmt * 380)
-        let skyDay = UIColor(rgb: 0x87b5d9)
+        sunLight.light?.intensity = CGFloat(280 + dayAmt * 1000)
+        ambientLight.light?.intensity = CGFloat(180 + dayAmt * 420)
+        let skyDay = UIColor(rgb: 0x9ec8e8)
         let skyNight = UIColor(rgb: 0x0b1020)
         let t = CGFloat(1 - dayAmt)
         let sky = blend(skyDay, skyNight, t)
@@ -263,20 +282,16 @@ final class GameEngine: ObservableObject {
         player.health = 100
         player.hunger = 100
         player.inventory = [
-            "plank": 32, "brick": 16, "pick_wood": 1, "sword_wood": 1, "ammo": 40, "lantern": 2,
+            "plank": 32, "brick": 16, "wood": 8, "dirt": 16, "stone": 12,
+            "pick_wood": 1, "sword_wood": 1, "ammo": 40, "lantern": 2,
         ]
-        player.hotbar = ["pick_wood", "sword_wood", "plank", "brick", "lantern", "dirt", "stone", nil]
+        player.hotbar = ["pick_wood", "sword_wood", "plank", "brick", "lantern", "dirt", "stone", "wood"]
         player.hotbarIndex = 0
-        player.velocity = .zero
-        player.yaw = 0
-        player.pitch = 0
         dayTime = 0.25
         isNight = false
         dead = false
         horde.wave = 0
-        world.ensureAround(playerX: 0.5, playerZ: 0.5)
-        let h = world.heightAt(x: 0, z: 0)
-        player.position = SIMD3(0.5, Float(h + 2), 0.5)
+        spawnAtKeepGate()
         world.rebuildDirtyMeshes(into: chunkRoot)
         toast("New keep. Fortify before nightfall.")
         hotbarTick &+= 1
@@ -287,7 +302,7 @@ final class GameEngine: ObservableObject {
 
     private var saveURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("depthkeep-save.json")
+            .appendingPathComponent("depthkeep-save-v2.json")
     }
 
     func save() {
@@ -335,6 +350,9 @@ final class GameEngine: ObservableObject {
         }
         if let i = obj["hotbarIndex"] as? NSNumber { player.hotbarIndex = i.intValue }
         if let w = obj["wave"] as? NSNumber { horde.wave = w.intValue }
+        world.ensureAround(playerX: player.position.x, playerZ: player.position.z)
+        world.rebuildDirtyMeshes(into: chunkRoot)
+        unstickPlayer()
         toast("Save restored.")
     }
 }
