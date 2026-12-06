@@ -1,36 +1,35 @@
-# MYTHRA
+# MYTHRA / Depthkeep
 
-An original **mobile dig-and-defend** game inspired by classic voxel survival (CastleMiner Z–style fantasy): mine a world, raise construction projects, craft better tools, and hold out against the night horde.
+An original **mobile dig-and-defend** voxel game: mine the world, fortify a keep, craft tools and guns, and survive the night horde.
 
 This is **not** affiliated with DigitalDNA Games or CastleMiner.
 
-## Play (web / iPhone Safari)
+## iOS (native Swift / SceneKit) — IPA
+
+The shippable app is **native Swift** under `ios/Depthkeep`:
+
+| JS module (`web/js`) | Swift port |
+| --- | --- |
+| `blocks.js` | `Game/Blocks.swift` |
+| `noise.js` + `world.js` | `Game/Noise.swift`, `Game/World.swift` |
+| `player.js` | `Game/Player.swift` |
+| `zombies.js` | `Game/Zombies.swift` |
+| `main.js` / game loop | `Game/GameEngine.swift` |
+| HUD / craft / touch | `UI/*.swift` + `ContentView.swift` |
+
+Open `ios/Depthkeep.xcodeproj` in Xcode, pick a team, Run — or use GitHub Actions (`MYTHRA iOS`) to produce an IPA artifact.
+
+Landscape, iOS 16+. Touch stick + look-drag + DIG / USE / ATK / JMP.
+
+Progress auto-saves to Documents (`depthkeep-save.json`).
+
+## Web reference (smoke / desktop)
+
+The original Three.js game still lives in `web/` for browser play and CI smoke:
 
 ```bash
 cd Depthkeep/web
 npm start
 ```
 
-Open `http://127.0.0.1:8765` — on iPhone, use **Share → Add to Home Screen** for a full-screen app feel.
-
-### Controls
-
-| Input | Action |
-| --- | --- |
-| Left stick (touch) / WASD | Move |
-| Drag right side / mouse look | Look |
-| Hold Mine / LMB | Dig or melee |
-| Place / RMB | Place selected block |
-| Jump / Space | Jump |
-| Hotbar taps / 1–6 | Select item |
-| Menu / E | Craft & pack |
-
-## iOS native shell
-
-`ios/Depthkeep` is a thin SwiftUI + `WKWebView` host that loads the bundled `web/` game. Open `Depthkeep.xcodeproj` in Xcode on a Mac, pick your team, and Run on a device/simulator — or archive an IPA.
-
-Portrait-only, requires iOS 16+.
-
-## Save data
-
-Progress auto-saves in `localStorage` (web) / WebView storage (iOS) on this device.
+Open `http://127.0.0.1:8765`. The IPA no longer embeds this web bundle.
