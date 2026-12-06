@@ -69,6 +69,14 @@ struct GameWebView: UIViewRepresentable {
             webView.scrollView.delaysContentTouches = false
             webView.scrollView.canCancelContentTouches = false
             webView.scrollView.isScrollEnabled = false
+            for recognizer in webView.scrollView.gestureRecognizers ?? [] {
+                recognizer.isEnabled = false
+            }
+            // Hint CSS touch-action in case the sheet toggled it.
+            webView.evaluateJavaScript(
+                "document.documentElement.style.touchAction='none';document.body&&(document.body.style.touchAction='none');",
+                completionHandler: nil
+            )
         }
     }
 }

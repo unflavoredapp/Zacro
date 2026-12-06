@@ -320,10 +320,10 @@ body.playing #action-pad { pointer-events: auto; }
 
 .joystick {
   position: absolute;
-  left: 18px;
+  left: 8px;
   bottom: calc(92px + var(--safe-bottom));
-  width: 118px;
-  height: 118px;
+  width: 148px;
+  height: 148px;
   border-radius: 50%;
   background: radial-gradient(circle at 40% 35%, rgba(232,220,200,0.16), rgba(18,14,10,0.35));
   border: 1px solid var(--hud-line);
@@ -332,6 +332,13 @@ body.playing #action-pad { pointer-events: auto; }
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
+}
+/* Invisible larger hit pad around the stick (left side movement) */
+.joystick::before {
+  content: "";
+  position: absolute;
+  inset: -36px -24px -24px -24px;
+  border-radius: 28px;
 }
 body.playing .joystick { opacity: 1; }
 
