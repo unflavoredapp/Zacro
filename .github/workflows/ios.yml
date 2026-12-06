@@ -38,9 +38,9 @@ jobs:
   build-ipa:
     name: Build IPA
     runs-on: macos-14
-    # Independent of web-smoke so a cancelled sibling job cannot kill packaging.
-    # Run on push / manual only (PR still covered by web-smoke).
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    # Independent of web-smoke. Prefer pull_request: this repo cancels
+    # redundant push workflows when a PR run is also queued for the branch.
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v4
 
