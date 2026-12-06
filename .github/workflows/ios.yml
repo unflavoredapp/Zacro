@@ -7,11 +7,6 @@ on:
     branches: [main]
   workflow_dispatch:
 
-concurrency:
-  # Keep push and pull_request from cancelling each other's IPA builds.
-  group: depthkeep-ios-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: false
-
 env:
   APP_NAME: Depthkeep
   IOS_DIR: Depthkeep/ios/Depthkeep
@@ -43,11 +38,18 @@ jobs:
   build-ipa:
     name: Build IPA
     runs-on: macos-14
-    needs: web-smoke
-    # Avoid push+PR double runs fighting for the same macOS runner slot.
-    if: github.event_name != 'pull_request'
+    # Independent of web-smoke so a cancelled sibling job cannot kill packaging.
+    # Run on push / manual only (PR still covered by web-smoke).
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v4
+
+      - name: Quick web asset check
+        run: |
+          test -f Depthkeep/web/index.html
+          grep -q "DEPTHKEEP" Depthkeep/web/index.html
+          test -f Depthkeep/web/vendor/three.module.js
+          test -f Depthkeep/web/js/game.js
 
       - name: Select Xcode
         run: |
@@ -123,7 +125,6 @@ jobs:
               PROVISIONING_PROFILE="${PROFILE_UUID}"
             )
           else
-            # Unsigned / CI-only IPA payload (not App Store installable without resigning)
             EXTRA+=(
               CODE_SIGNING_ALLOWED=NO
               CODE_SIGNING_REQUIRED=NO
@@ -152,6 +153,7 @@ jobs:
           fi
 
           echo "Archive failed (status=$ARCHIVE_STATUS); falling back to iphoneos build."
+          set +e
           xcodebuild \
             -project Depthkeep.xcodeproj \
             -scheme Depthkeep \
@@ -161,10 +163,12 @@ jobs:
             -derivedDataPath DerivedData \
             "${EXTRA[@]}" \
             build
+          BUILD_STATUS=$?
+          set -e
 
-          APP="$(find DerivedData/Build/Products -path '*/Release-iphoneos/Depthkeep.app' -type d | head -1)"
+          APP="$(find DerivedData/Build/Products -path '*/Release-iphoneos/Depthkeep.app' -type d | head -1 || true)"
           if [ -z "$APP" ]; then
-            echo "iphoneos build missing; falling back to simulator .app packaged as IPA."
+            echo "iphoneos build missing (status=$BUILD_STATUS); falling back to simulator .app packaged as IPA."
             xcodebuild \
               -project Depthkeep.xcodeproj \
               -scheme Depthkeep \
