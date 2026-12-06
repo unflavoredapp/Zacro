@@ -1,8 +1,6 @@
-name: Depthkeep iOS
+name: MYTHRA iOS
 
 on:
-  # Push+PR twins race; this repo cancels one as redundant and was also
-  # cancelling macos jobs before they acquired a runner. PR-only avoids the twin.
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -11,7 +9,7 @@ on:
 
 env:
   APP_NAME: Depthkeep
-  IOS_DIR: Depthkeep/ios/Depthkeep
+  IOS_DIR: Depthkeep/ios
 
 jobs:
   web-smoke:
@@ -24,33 +22,35 @@ jobs:
       - uses: actions/checkout@v4
       - name: Serve & fetch
         run: |
-          node server.js &
+          python3 -m http.server 8765 --bind 127.0.0.1 &
           for i in $(seq 1 30); do
-            if curl -fsS "http://127.0.0.1:8765/" >/tmp/depthkeep-index.html 2>/dev/null; then
+            if curl -fsS "http://127.0.0.1:8765/" >/tmp/mythra-index.html 2>/dev/null; then
               break
             fi
             sleep 0.5
           done
-          test -s /tmp/depthkeep-index.html
-          grep -q "DEPTHKEEP" /tmp/depthkeep-index.html
-          curl -fsS "http://127.0.0.1:8765/js/main.js" | grep -q "Game"
-          curl -fsS "http://127.0.0.1:8765/vendor/three.module.js" | head -c 32 | grep -q .
+          test -s /tmp/mythra-index.html
+          grep -q "MYTHRA" /tmp/mythra-index.html
+          curl -fsS "http://127.0.0.1:8765/js/main.js" | grep -q "AtmosphereFX\|ConstructionProjects\|World"
+          curl -fsS "http://127.0.0.1:8765/js/fx.js" | grep -q "AtmosphereFX"
+          curl -fsS "http://127.0.0.1:8765/vendor/three/three.module.js" | head -c 32 | grep -q .
           echo "Web smoke OK"
 
   build-ipa:
     name: Build IPA
     runs-on: macos-latest
-    # Independent of web-smoke. Run on every event — this repo cancels either
-    # the push or the PR twin as "redundant", so IPA must be on both.
     steps:
       - uses: actions/checkout@v4
 
       - name: Quick web asset check
         run: |
           test -f Depthkeep/web/index.html
-          grep -q "DEPTHKEEP" Depthkeep/web/index.html
-          test -f Depthkeep/web/vendor/three.module.js
-          test -f Depthkeep/web/js/game.js
+          grep -q "MYTHRA" Depthkeep/web/index.html
+          test -f Depthkeep/web/vendor/three/three.module.js
+          test -f Depthkeep/web/js/main.js
+          test -f Depthkeep/web/js/construction-projects.js
+          test -f Depthkeep/web/js/leveling.js
+          test -f Depthkeep/web/js/fx.js
 
       - name: Select Xcode
         run: |
@@ -63,17 +63,13 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Install XcodeGen
-        run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
-
-      - name: Sync web + generate Xcode project
+      - name: Sync web into iOS bundle
         run: |
-          chmod +x scripts/*.sh
+          chmod +x scripts/*.sh Depthkeep/ios/sync-web.sh
           ./scripts/sync-web-to-ios.sh
-          cd "$IOS_DIR"
-          xcodegen generate
-          test -f Depthkeep.xcodeproj/project.pbxproj
-          test -f Depthkeep/Resources/web/index.html
+          test -f Depthkeep/ios/Depthkeep.xcodeproj/project.pbxproj
+          test -f Depthkeep/ios/Depthkeep/web/index.html
+          test -f Depthkeep/ios/Depthkeep/web/js/fx.js
 
       - name: Import signing (optional)
         id: signing
@@ -231,7 +227,7 @@ jobs:
         with:
           name: Depthkeep-IPA
           path: |
-            Depthkeep/ios/Depthkeep/build/Depthkeep.ipa
-            Depthkeep/ios/Depthkeep/build/Depthkeep.ipa.txt
+            Depthkeep/ios/build/Depthkeep.ipa
+            Depthkeep/ios/build/Depthkeep.ipa.txt
           if-no-files-found: error
           retention-days: 30

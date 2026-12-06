@@ -1,24 +1,18 @@
 {
-  "name": "Depthkeep",
-  "short_name": "Depthkeep",
-  "description": "Mine a world, raise a keep, and hold out against the night horde.",
+  "name": "MYTHRA",
+  "short_name": "MYTHRA",
+  "description": "Mine, raise construction projects, and survive the night.",
   "start_url": "./index.html",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#0b1220",
-  "theme_color": "#0b1220",
+  "orientation": "landscape",
+  "background_color": "#1a1510",
+  "theme_color": "#1a1510",
   "icons": [
     {
-      "src": "assets/icon.svg",
+      "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any"
-    },
-    {
-      "src": "assets/icon-180.png",
-      "sizes": "180x180",
-      "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ]
 }
