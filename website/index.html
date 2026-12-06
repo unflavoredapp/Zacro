@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>unflavoredapp — file repository</title>
+    <title>Forge — deep folder tree</title>
     <meta
       name="description"
-      content="Browse unflavoredapp public repositories as a folder hierarchy."
+      content="Browse unflavoredapp repositories as a deep outline folder tree."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,15 +22,23 @@
 
     <header class="topbar">
       <div class="topbar__brand">
-        <img class="topbar__avatar" src="./assets/avatar.png" alt="" width="36" height="36" />
+        <img src="./assets/avatar.png" alt="" width="32" height="32" />
         <div>
-          <p class="topbar__kicker">File repository</p>
-          <h1 class="topbar__title">unflavored<span>app</span></h1>
+          <p class="topbar__kicker">Deep tree</p>
+          <h1>Forge</h1>
         </div>
       </div>
-      <div class="topbar__meta">
-        <span id="status-line">Loading…</span>
+
+      <div class="topbar__center">
+        <label class="sr-only" for="repo-select">Repository</label>
+        <select id="repo-select"></select>
+        <p class="path" id="path-crumb" aria-live="polite">/</p>
+      </div>
+
+      <div class="topbar__right">
+        <span class="status" id="status-line">Loading…</span>
         <a
+          class="topbar__link"
           href="https://github.com/unflavoredapp"
           target="_blank"
           rel="noopener noreferrer"
@@ -39,53 +47,28 @@
       </div>
     </header>
 
-    <main class="shell">
-      <aside class="pane pane--repos" aria-label="Repositories">
-        <div class="pane__head">
-          <h2>Roots</h2>
-          <label class="sr-only" for="repo-filter">Filter repositories</label>
-          <input id="repo-filter" type="search" placeholder="Filter…" autocomplete="off" />
-        </div>
-        <nav class="repo-nav" id="repo-nav" aria-label="Repository list"></nav>
-      </aside>
-
-      <section class="pane pane--tree" aria-label="Folder hierarchy">
-        <div class="pane__head pane__head--split">
-          <div>
-            <h2 id="tree-title">Select a repository</h2>
-            <p class="crumb" id="crumb" aria-live="polite"></p>
+    <main class="stage">
+      <section class="outline" aria-label="Outline tree">
+        <div class="outline__tree-pane">
+          <div class="pane-tools">
+            <button type="button" class="btn" id="expand-all">Expand</button>
+            <button type="button" class="btn" id="collapse-all">Collapse</button>
+            <input id="tree-filter" type="search" placeholder="Filter path…" autocomplete="off" />
           </div>
-          <div class="pane__actions">
-            <button type="button" class="btn btn--ghost" id="expand-all" disabled>Expand</button>
-            <button type="button" class="btn btn--ghost" id="collapse-all" disabled>Collapse</button>
-            <a class="btn btn--primary" id="open-github" href="#" hidden target="_blank" rel="noopener noreferrer"
-              >Open on GitHub</a
-            >
+          <div class="outline__tree" id="outline-tree" role="tree"></div>
+        </div>
+        <aside class="outline__preview" aria-label="Preview">
+          <div class="preview__head">
+            <h2 id="preview-title">Preview</h2>
+            <p id="preview-path">Select a file</p>
           </div>
-        </div>
-        <div class="tree-wrap">
-          <div class="tree" id="tree" role="tree" aria-label="Files and folders"></div>
-          <p class="tree-empty" id="tree-empty">Pick a root on the left to open its folder hierarchy.</p>
-        </div>
-      </section>
-
-      <section class="pane pane--preview" aria-label="File preview">
-        <div class="pane__head">
-          <h2 id="preview-title">Preview</h2>
-          <p class="preview-path" id="preview-path">No file selected</p>
-        </div>
-        <pre class="preview-body" id="preview-body"><code>Select a file in the tree.</code></pre>
+          <pre id="preview-body"><code>Open a file from the tree.</code></pre>
+        </aside>
       </section>
     </main>
 
     <footer class="footer">
-      <p>
-        Public files from
-        <a href="https://github.com/unflavoredapp" target="_blank" rel="noopener noreferrer"
-          >@unflavoredapp</a
-        >
-        · folder hierarchy view · not affiliated with GitHub, Inc.
-      </p>
+      <p>@unflavoredapp · Outline deep tree</p>
     </footer>
 
     <script src="./app.js" type="module"></script>

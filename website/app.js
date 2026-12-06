@@ -1,55 +1,43 @@
 const USER = "unflavoredapp";
 const TEXT_EXT =
   /\.(md|txt|json|js|ts|tsx|jsx|css|html|htm|xml|yml|yaml|toml|ini|cfg|cs|gd|py|sh|rs|go|swift|java|c|h|cpp|hpp|m|mm|plist|podspec|sql|gitignore|dockerignore|editorconfig|control)$/i;
-const TEXT_NAMES = new Set([
-  "readme",
-  "license",
-  "dockerfile",
-  "makefile",
-  "gemfile",
-  "procfile",
-]);
 
 const state = {
   repos: [],
-  activeRepo: null,
-  treeRoot: null,
-  selectedPath: null,
+  repo: null,
+  root: null,
+  filter: "",
 };
 
 const el = {
   status: document.getElementById("status-line"),
-  repoNav: document.getElementById("repo-nav"),
-  repoFilter: document.getElementById("repo-filter"),
-  tree: document.getElementById("tree"),
-  treeEmpty: document.getElementById("tree-empty"),
-  treeTitle: document.getElementById("tree-title"),
-  crumb: document.getElementById("crumb"),
+  repoSelect: document.getElementById("repo-select"),
+  path: document.getElementById("path-crumb"),
+  outlineTree: document.getElementById("outline-tree"),
+  treeFilter: document.getElementById("tree-filter"),
   expandAll: document.getElementById("expand-all"),
   collapseAll: document.getElementById("collapse-all"),
-  openGithub: document.getElementById("open-github"),
   previewTitle: document.getElementById("preview-title"),
   previewPath: document.getElementById("preview-path"),
   previewBody: document.getElementById("preview-body"),
 };
 
-function escapeHtml(value) {
-  return String(value)
+function escapeHtml(v) {
+  return String(v)
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 }
 
-function formatBytes(size) {
-  if (size == null) return "";
-  if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
-  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 function setStatus(text) {
   el.status.textContent = text;
+}
+
+function setPath(path) {
+  el.path.textContent = state.repo
+    ? `${USER}/${state.repo.name}${path ? "/" + path : ""}`
+    : "/";
 }
 
 async function loadRepos() {
@@ -58,291 +46,222 @@ async function loadRepos() {
       `https://api.github.com/users/${USER}/repos?sort=updated&per_page=100`,
       { headers: { Accept: "application/vnd.github+json" } }
     );
-    if (!res.ok) throw new Error(`repos ${res.status}`);
-    const data = await res.json();
-    setStatus("Live from GitHub API");
-    return data.filter((r) => !r.fork);
+    if (!res.ok) throw new Error("repos");
+    setStatus("Live GitHub");
+    return (await res.json()).filter((r) => !r.fork);
   } catch {
-    const local = await fetch("./assets/repos.json").then((r) => r.json());
-    setStatus("Sample snapshot (API unavailable)");
-    return local;
+    setStatus("Snapshot");
+    return fetch("./assets/repos.json").then((r) => r.json());
   }
 }
 
 function buildHierarchy(flat) {
   const root = { name: "", path: "", type: "tree", children: new Map() };
-
   for (const entry of flat) {
     const parts = entry.path.split("/");
     let node = root;
-    parts.forEach((part, index) => {
-      const path = parts.slice(0, index + 1).join("/");
-      const isLeaf = index === parts.length - 1;
+    parts.forEach((part, i) => {
+      const path = parts.slice(0, i + 1).join("/");
+      const leaf = i === parts.length - 1;
       if (!node.children.has(part)) {
         node.children.set(part, {
           name: part,
           path,
-          type: isLeaf ? entry.type : "tree",
-          size: isLeaf ? entry.size : undefined,
+          type: leaf ? entry.type : "tree",
+          size: leaf ? entry.size : undefined,
           children: new Map(),
         });
       }
       const child = node.children.get(part);
-      if (isLeaf) {
+      if (leaf) {
         child.type = entry.type;
         child.size = entry.size;
       }
       node = child;
     });
   }
-
   return root;
 }
 
-function sortChildren(map) {
-  return [...map.values()].sort((a, b) => {
+function sortChildren(node) {
+  return [...node.children.values()].sort((a, b) => {
     if (a.type !== b.type) return a.type === "tree" ? -1 : 1;
     return a.name.localeCompare(b.name);
   });
 }
 
 async function loadTree(repoName) {
-  const branch = "main";
   try {
     const res = await fetch(
-      `https://api.github.com/repos/${USER}/${repoName}/git/trees/${branch}?recursive=1`,
+      `https://api.github.com/repos/${USER}/${repoName}/git/trees/main?recursive=1`,
       { headers: { Accept: "application/vnd.github+json" } }
     );
-    if (!res.ok) throw new Error(`tree ${res.status}`);
+    if (!res.ok) throw new Error("tree");
     const data = await res.json();
-    if (data.truncated) setStatus(`Live tree · truncated for ${repoName}`);
-    else setStatus(`Live tree · ${repoName}`);
+    setStatus(data.truncated ? "Live · truncated" : `Live · ${repoName}`);
     return buildHierarchy(data.tree || []);
-  } catch (err) {
+  } catch {
     if (repoName === "Zacro") {
       const local = await fetch("./assets/tree-zacro.json").then((r) => r.json());
-      setStatus(`Snapshot tree · ${repoName}`);
+      setStatus(`Snapshot · ${repoName}`);
       return buildHierarchy(local.tree || []);
     }
-    throw err;
+    throw new Error("no tree");
   }
 }
 
-function renderRepos(repos) {
-  el.repoNav.innerHTML = "";
-  if (!repos.length) {
-    el.repoNav.innerHTML = `<p class="tree-empty">No repositories matched.</p>`;
+function matchesFilter(path) {
+  return !state.filter || path.toLowerCase().includes(state.filter);
+}
+
+function nodeVisible(node) {
+  if (!state.filter) return true;
+  if (matchesFilter(node.path)) return true;
+  if (node.type === "blob") return false;
+  return sortChildren(node).some(nodeVisible);
+}
+
+function renderOutline(node, depth = 0, into = el.outlineTree) {
+  if (depth === 0) into.innerHTML = "";
+
+  if (!node.name && node.type === "tree") {
+    for (const child of sortChildren(node)) {
+      if (nodeVisible(child)) renderOutline(child, 0, into);
+    }
     return;
   }
 
-  const frag = document.createDocumentFragment();
-  for (const repo of repos) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `repo-item${state.activeRepo?.name === repo.name ? " is-active" : ""}`;
-    btn.innerHTML = `
-      <span class="repo-item__name">${escapeHtml(repo.name)}</span>
-      <span class="repo-item__meta">${escapeHtml(repo.language || "—")} · ★ ${
-      repo.stargazers_count ?? 0
-    }</span>
-    `;
-    btn.addEventListener("click", () => selectRepo(repo));
-    frag.appendChild(btn);
-  }
-  el.repoNav.appendChild(frag);
-}
+  if (!nodeVisible(node)) return;
 
-function renderTreeNode(node, depth = 0, expanded = depth < 1) {
-  if (!node.name && node.children) {
-    const wrap = document.createDocumentFragment();
-    for (const child of sortChildren(node.children)) {
-      wrap.appendChild(renderTreeNode(child, 0, false));
-    }
-    return wrap;
-  }
-
-  const item = document.createElement("div");
-  item.className = "tree-node";
-  item.style.setProperty("--depth", String(depth));
-  item.dataset.path = node.path;
-  item.dataset.kind = node.type;
-
+  const wrap = document.createElement("div");
   const row = document.createElement("button");
   row.type = "button";
   row.className = "tree-row";
   row.dataset.kind = node.type;
-  row.setAttribute("role", "treeitem");
-  row.setAttribute("aria-expanded", node.type === "tree" ? String(expanded) : "false");
-  if (node.type !== "tree") row.setAttribute("aria-selected", "false");
-
-  const isDir = node.type === "tree";
+  row.style.setProperty("--depth", String(depth));
+  const openDefault = state.filter ? true : depth < 1;
   row.innerHTML = `
-    <span class="tree-twist" aria-hidden="true">${isDir ? (expanded ? "▾" : "▸") : "·"}</span>
-    <span class="tree-icon" aria-hidden="true">${isDir ? "▣" : "▤"}</span>
+    <span class="tree-twist" aria-hidden="true">${
+      node.type === "tree" ? (openDefault ? "▾" : "▸") : "·"
+    }</span>
     <span class="tree-name">${escapeHtml(node.name)}</span>
-    ${
-      !isDir && node.size != null
-        ? `<span class="tree-size">${escapeHtml(formatBytes(node.size))}</span>`
-        : ""
-    }
   `;
+  wrap.appendChild(row);
 
-  item.appendChild(row);
-
-  if (isDir) {
+  if (node.type === "tree") {
     const kids = document.createElement("div");
     kids.className = "tree-children";
-    kids.setAttribute("role", "group");
-    kids.hidden = !expanded;
-    for (const child of sortChildren(node.children)) {
-      kids.appendChild(renderTreeNode(child, depth + 1, false));
-    }
-    item.appendChild(kids);
-
+    kids.hidden = !openDefault;
+    for (const child of sortChildren(node)) renderOutline(child, depth + 1, kids);
+    wrap.appendChild(kids);
     row.addEventListener("click", () => {
-      const open = kids.hidden;
-      kids.hidden = !open;
-      row.setAttribute("aria-expanded", String(open));
-      row.querySelector(".tree-twist").textContent = open ? "▾" : "▸";
-      el.crumb.textContent = node.path || "/";
+      kids.hidden = !kids.hidden;
+      row.querySelector(".tree-twist").textContent = kids.hidden ? "▸" : "▾";
+      setPath(node.path);
+      highlight(row);
     });
   } else {
-    row.addEventListener("click", () => selectFile(node, row));
+    row.addEventListener("click", () => {
+      setPath(node.path);
+      highlight(row);
+      previewFile(node);
+    });
   }
 
-  return item;
+  into.appendChild(wrap);
+}
+
+function highlight(row) {
+  el.outlineTree.querySelectorAll(".tree-row.is-active").forEach((r) => r.classList.remove("is-active"));
+  row.classList.add("is-active");
 }
 
 function setTreeExpanded(expand) {
-  el.tree.querySelectorAll(".tree-children").forEach((group) => {
-    group.hidden = !expand;
+  el.outlineTree.querySelectorAll(".tree-children").forEach((g) => {
+    g.hidden = !expand;
   });
-  el.tree.querySelectorAll('.tree-row[data-kind="tree"]').forEach((row) => {
-    row.setAttribute("aria-expanded", String(expand));
+  el.outlineTree.querySelectorAll('.tree-row[data-kind="tree"]').forEach((row) => {
     const twist = row.querySelector(".tree-twist");
     if (twist) twist.textContent = expand ? "▾" : "▸";
   });
 }
 
-async function selectRepo(repo) {
-  state.activeRepo = repo;
-  state.selectedPath = null;
-  renderRepos(
-    state.repos.filter((r) =>
-      !el.repoFilter.value
-        ? true
-        : `${r.name} ${r.description || ""} ${r.language || ""}`
-            .toLowerCase()
-            .includes(el.repoFilter.value.trim().toLowerCase())
-    )
-  );
-
-  el.treeTitle.textContent = repo.name;
-  el.crumb.textContent = `${USER}/${repo.name}`;
-  el.tree.innerHTML = `<p class="tree-empty">Loading folder hierarchy…</p>`;
-  el.treeEmpty.hidden = true;
-  el.expandAll.disabled = true;
-  el.collapseAll.disabled = true;
-  el.openGithub.hidden = false;
-  el.openGithub.href = repo.html_url || `https://github.com/${USER}/${repo.name}`;
-  el.previewTitle.textContent = "Preview";
-  el.previewPath.textContent = "No file selected";
-  el.previewBody.innerHTML = "<code>Select a file in the tree.</code>";
-
-  try {
-    const root = await loadTree(repo.name);
-    state.treeRoot = root;
-    el.tree.innerHTML = "";
-    el.tree.appendChild(renderTreeNode(root));
-    // Open top-level folders one level for orientation
-    el.tree.querySelectorAll(":scope > .tree-node > .tree-children").forEach((g) => {
-      g.hidden = false;
-    });
-    el.tree.querySelectorAll(":scope > .tree-node > .tree-row").forEach((row) => {
-      if (row.dataset.kind === "tree") {
-        row.setAttribute("aria-expanded", "true");
-        const twist = row.querySelector(".tree-twist");
-        if (twist) twist.textContent = "▾";
-      }
-    });
-    el.expandAll.disabled = false;
-    el.collapseAll.disabled = false;
-  } catch (err) {
-    el.tree.innerHTML = "";
-    el.treeEmpty.hidden = false;
-    el.treeEmpty.textContent = `Could not load hierarchy for ${repo.name}.`;
-    setStatus(`Tree failed · ${repo.name}`);
-  }
-}
-
-function isProbablyText(path) {
+function isText(path) {
   const base = path.split("/").pop() || "";
-  if (TEXT_EXT.test(base)) return true;
-  if (TEXT_NAMES.has(base.toLowerCase())) return true;
-  if (base.startsWith(".") && !base.includes(".", 1)) return true;
-  return false;
+  return TEXT_EXT.test(base) || ["readme", "license", "dockerfile", "makefile"].includes(base.toLowerCase());
 }
 
-async function selectFile(node, row) {
-  state.selectedPath = node.path;
-  el.tree.querySelectorAll(".tree-row.is-selected").forEach((r) => {
-    r.classList.remove("is-selected");
-    r.setAttribute("aria-selected", "false");
-  });
-  row.classList.add("is-selected");
-  row.setAttribute("aria-selected", "true");
-
-  el.crumb.textContent = node.path;
+async function previewFile(node) {
   el.previewTitle.textContent = node.name;
   el.previewPath.textContent = node.path;
   el.previewBody.innerHTML = "<code>Loading…</code>";
-  el.previewBody.closest(".pane")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 
-  const rawUrl = `https://raw.githubusercontent.com/${USER}/${state.activeRepo.name}/main/${node.path}`;
-  const githubUrl = `https://github.com/${USER}/${state.activeRepo.name}/blob/main/${node.path}`;
+  const raw = `https://raw.githubusercontent.com/${USER}/${state.repo.name}/main/${node.path}`;
+  const gh = `https://github.com/${USER}/${state.repo.name}/blob/main/${node.path}`;
 
-  if (!isProbablyText(node.path) || (node.size != null && node.size > 400_000)) {
+  if (!isText(node.path) || (node.size != null && node.size > 400000)) {
     el.previewBody.innerHTML = `<code>Binary or large file.\n<a href="${escapeHtml(
-      githubUrl
+      gh
     )}" target="_blank" rel="noopener noreferrer">Open on GitHub ↗</a></code>`;
     return;
   }
 
   try {
-    const res = await fetch(rawUrl);
-    if (!res.ok) throw new Error(String(res.status));
-    const text = await res.text();
-    el.previewBody.innerHTML = `<code>${escapeHtml(text)}</code>`;
+    const res = await fetch(raw);
+    if (!res.ok) throw new Error("raw");
+    el.previewBody.innerHTML = `<code>${escapeHtml(await res.text())}</code>`;
   } catch {
     el.previewBody.innerHTML = `<code>Preview unavailable.\n<a href="${escapeHtml(
-      githubUrl
+      gh
     )}" target="_blank" rel="noopener noreferrer">Open on GitHub ↗</a></code>`;
   }
 }
 
-function initFilter() {
-  el.repoFilter.addEventListener("input", () => {
-    const q = el.repoFilter.value.trim().toLowerCase();
-    const filtered = !q
-      ? state.repos
-      : state.repos.filter((r) =>
-          `${r.name} ${r.description || ""} ${r.language || ""}`.toLowerCase().includes(q)
-        );
-    renderRepos(filtered);
+async function selectRepo(repo) {
+  state.repo = repo;
+  setPath("");
+  el.previewTitle.textContent = "Preview";
+  el.previewPath.textContent = "Select a file";
+  el.previewBody.innerHTML = "<code>Open a file from the tree.</code>";
+  el.outlineTree.innerHTML = `<p style="padding:1rem;color:var(--ink-soft)">Loading deep tree…</p>`;
+
+  try {
+    state.root = await loadTree(repo.name);
+    renderOutline(state.root);
+    if (state.root.children.get("OpenRealm")) setPath("OpenRealm");
+  } catch {
+    el.outlineTree.innerHTML = `<p style="padding:1rem;color:var(--ink-soft)">Could not load tree for ${escapeHtml(
+      repo.name
+    )}.</p>`;
+    setStatus(`Failed · ${repo.name}`);
+  }
+}
+
+function fillRepoSelect(repos) {
+  el.repoSelect.innerHTML = repos
+    .map((r) => `<option value="${escapeHtml(r.name)}">${escapeHtml(r.name)}</option>`)
+    .join("");
+  el.repoSelect.addEventListener("change", () => {
+    const repo = state.repos.find((r) => r.name === el.repoSelect.value);
+    if (repo) selectRepo(repo);
   });
 }
 
 async function main() {
-  initFilter();
   el.expandAll.addEventListener("click", () => setTreeExpanded(true));
   el.collapseAll.addEventListener("click", () => setTreeExpanded(false));
+  el.treeFilter.addEventListener("input", () => {
+    state.filter = el.treeFilter.value.trim().toLowerCase();
+    if (state.root) renderOutline(state.root);
+  });
 
   state.repos = await loadRepos();
-  renderRepos(state.repos);
-
-  const preferred =
-    state.repos.find((r) => r.name === "Zacro") || state.repos[0] || null;
-  if (preferred) await selectRepo(preferred);
+  fillRepoSelect(state.repos);
+  const preferred = state.repos.find((r) => r.name === "Zacro") || state.repos[0];
+  if (preferred) {
+    el.repoSelect.value = preferred.name;
+    await selectRepo(preferred);
+  }
 }
 
 main();
