@@ -8,8 +8,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: depthkeep-ios-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep push and pull_request from cancelling each other's IPA builds.
+  group: depthkeep-ios-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   APP_NAME: Depthkeep
