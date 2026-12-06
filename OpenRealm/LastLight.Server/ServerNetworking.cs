@@ -34,8 +34,12 @@ public class ServerNetworking : INetEventListener
         var nexus = new ServerRoom(0, nexusData, 12345, _packetProcessor, this, _playerStates);
         _rooms[0] = nexus;
 
-        nexus.SpawnPortal(new Vector2(350, 480), -1, "Forest Realm", -3000);
-        nexus.SpawnPortal(new Vector2(610, 480), -2, "Dungeon Realm", -3001);
+        // Static maps already apply portals from MapDocument; procedural nexus keeps defaults.
+        if (nexus.Map == null || nexus.Map.StaticPortals.Count == 0)
+        {
+            nexus.SpawnPortal(new Vector2(350, 480), -1, "Forest Realm", -3000);
+            nexus.SpawnPortal(new Vector2(610, 480), -2, "Dungeon Realm", -3001);
+        }
     }
 
     public NetPeer? GetPeer(int id) => _peers.TryGetValue(id, out var p) ? p : null;
@@ -208,13 +212,22 @@ public class ServerNetworking : INetEventListener
         while(_rooms.ContainsKey(id)) id++;
         var room = new ServerRoom(id, rd, new Random().Next(), _packetProcessor, this, _playerStates);
         _rooms[id] = room;
-        var rand = new Random();
-        for (int i = 0; i < rd.SpawnerCount; i++) {
-            Vector2 pos = new Vector2(rand.Next(200, Math.Max(300, rd.Width * 32 - 200)), rand.Next(200, Math.Max(300, rd.Height * 32 - 200)));
-            if (room.World.IsWalkable(pos)) room.Spawners.CreateSpawner(pos, 100, 8);
+
+        // Static maps place spawners/enemies from the document. Procedural rooms keep random spawners.
+        if (room.Map == null)
+        {
+            var rand = new Random();
+            for (int i = 0; i < rd.SpawnerCount; i++) {
+                Vector2 pos = new Vector2(rand.Next(200, Math.Max(300, rd.Width * 32 - 200)), rand.Next(200, Math.Max(300, rd.Height * 32 - 200)));
+                if (room.World.IsWalkable(pos)) room.Spawners.CreateSpawner(pos, 100, 8);
+            }
+            if (room.Spawners.GetActiveSpawners().Count == 0) {
+                room.Bosses.SpawnBoss(new Vector2(rd.Width * 16, rd.Height * 16), 1000);
+            }
         }
-        if (room.Spawners.GetActiveSpawners().Count == 0) {
-            room.Bosses.SpawnBoss(new Vector2(rd.Width * 16, rd.Height * 16), 1000);
+        else if (room.Spawners.GetActiveSpawners().Count == 0 && room.Map.EnemySpawns.Count == 0)
+        {
+            room.Bosses.SpawnBoss(new Vector2(room.World.Width * 16, room.World.Height * 16), 1000);
         }
         return id;
     }
@@ -237,14 +250,18 @@ public class ServerNetworking : INetEventListener
             foreach(var p in oldRoom.GetPlayersInRoom()) if(p.Key != peer.Id) _netManager.GetPeerById(p.Key).Send(leaveW, DeliveryMethod.ReliableOrdered);
         }
 
-        Vector2 spawnPos = new Vector2(room.World.Width * 16, room.World.Height * 16);
-        for (int i = 0; i < 100; i++) {
-            var tp = new Vector2(new Random().Next(100, (room.World.Width - 2) * 32), new Random().Next(100, (room.World.Height - 2) * 32));
-            if (room.World.IsWalkable(tp)) { spawnPos = tp; break; }
-        }
-        state.Position = spawnPos;
+        state.Position = room.PickSpawnPosition();
 
-        SendPacket(peer, new WorldInit { Seed = room.Seed, Width = room.World.Width, Height = room.World.Height, TileSize = 32, Style = room.Style, CleanupTimer = room.ForceCleanupTimer ?? -1f }, DeliveryMethod.ReliableOrdered);
+        string mapId = room.Map?.Id ?? room.Data.MapId ?? "";
+        SendPacket(peer, new WorldInit {
+            Seed = room.Seed,
+            Width = room.World.Width,
+            Height = room.World.Height,
+            TileSize = room.World.TileSize > 0 ? room.World.TileSize : 32,
+            Style = room.Style,
+            CleanupTimer = room.ForceCleanupTimer ?? -1f,
+            MapId = mapId,
+        }, DeliveryMethod.ReliableOrdered);
         foreach (var p in room.Portals.Values) SendPacket(peer, p, DeliveryMethod.ReliableOrdered);
         foreach (var i in room.Items.GetActiveItems()) SendPacket(peer, new ItemSpawn { ItemId = i.Id, Position = i.Position, Item = i.Info }, DeliveryMethod.ReliableOrdered);
         foreach (var e in room.Enemies.GetAllEnemies()) if (e.Active) SendPacket(peer, new EnemySpawn { EnemyId = e.Id, Position = e.Position, MaxHealth = e.MaxHealth }, DeliveryMethod.ReliableOrdered);

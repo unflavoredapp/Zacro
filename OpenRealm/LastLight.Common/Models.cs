@@ -167,12 +167,14 @@ public class ItemPickup {
 public enum TileType : byte { Grass, Water, Wall, Sand }
 
 public class WorldInit {
-    public int Seed { get; set; }
-    public int Width { get; set; }
-    public int Height { get; set; }
-    public int TileSize { get; set; }
-    public WorldManager.GenerationStyle Style { get; set; }
-    public float CleanupTimer { get; set; } = -1f;
+ public int Seed { get; set; }
+ public int Width { get; set; }
+ public int Height { get; set; }
+ public int TileSize { get; set; }
+ public WorldManager.GenerationStyle Style { get; set; }
+ public float CleanupTimer { get; set; } = -1f;
+ /// <summary>When Style is Static, client loads Maps/{MapId}.json.</summary>
+ public string MapId { get; set; } = "";
 }
 
 public class RoomStateUpdate {

@@ -60,6 +60,10 @@ public partial class MainMenu : CanvasLayer
         };
         _menuBox.AddChild(btnLocal);
 
+        var btnEditor = new Button { Text = "Map Editor" };
+        btnEditor.Pressed += () => GetTree().ChangeSceneToFile("res://scenes/MapEditor.tscn");
+        _menuBox.AddChild(btnEditor);
+
         _statusLabel = new Label();
         _statusLabel.HorizontalAlignment = HorizontalAlignment.Center;
         _statusLabel.Modulate = Colors.Red;

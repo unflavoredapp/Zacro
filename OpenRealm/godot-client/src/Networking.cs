@@ -14,7 +14,7 @@ public partial class Networking : Node, INetEventListener
 	private string _username = "GodotPlayer";
 
 	[Signal] public delegate void JoinResponseReceivedEventHandler(bool success, int playerId, string message);
-	[Signal] public delegate void WorldInitReceivedEventHandler(int seed, int width, int height, int tileSize, int style, float cleanupTimer);
+	[Signal] public delegate void WorldInitReceivedEventHandler(int seed, int width, int height, int tileSize, int style, float cleanupTimer, string mapId);
 	
 	// Standard C# Events for complex types
 	public event Action<AuthoritativePlayerUpdate>? PlayerUpdateReceived;
@@ -57,7 +57,7 @@ public partial class Networking : Node, INetEventListener
 		_packetProcessor.RegisterNestedType<ItemInfo>();
 
 		_packetProcessor.SubscribeReusable<JoinResponse>((r) => EmitSignal(SignalName.JoinResponseReceived, r.Success, r.PlayerId, r.Message));
-		_packetProcessor.SubscribeReusable<WorldInit>((r) => EmitSignal(SignalName.WorldInitReceived, r.Seed, r.Width, r.Height, r.TileSize, (int)r.Style, r.CleanupTimer));
+		_packetProcessor.SubscribeReusable<WorldInit>((r) => EmitSignal(SignalName.WorldInitReceived, r.Seed, r.Width, r.Height, r.TileSize, (int)r.Style, r.CleanupTimer, r.MapId ?? ""));
 		_packetProcessor.SubscribeReusable<AuthoritativePlayerUpdate>((r) => PlayerUpdateReceived?.Invoke(r));
 		
 		_packetProcessor.SubscribeReusable<SpawnBullet>((r) => EmitSignal(SignalName.BulletSpawned, r.OwnerId, r.BulletId, new Godot.Vector2(r.Position.X, r.Position.Y), new Godot.Vector2(r.Velocity.X, r.Velocity.Y)));

@@ -32,12 +32,23 @@ public class ServerRoom
     private readonly Dictionary<int, AuthoritativePlayerUpdate> _allPlayers;
 
     public RoomData Data { get; private set; }
+    public MapDocument? Map { get; private set; }
 
     public ServerRoom(int id, RoomData data, int seed, NetPacketProcessor processor, ServerNetworking networking, Dictionary<int, AuthoritativePlayerUpdate> allPlayers)
     {
         Id = id; Data = data; Name = data.Name; Seed = seed; Style = data.Style;
         _packetProcessor = processor; _networking = networking; _allPlayers = allPlayers;
-        World.GenerateWorld(seed, data.Width, data.Height, 32, Style);
+
+        Map = data.Style == WorldManager.GenerationStyle.Static ? GameDataManager.GetMapForRoom(data) : null;
+        if (Map != null)
+        {
+            World.LoadStatic(Map);
+            Style = WorldManager.GenerationStyle.Static;
+        }
+        else
+        {
+            World.GenerateWorld(seed, data.Width, data.Height, 32, Style);
+        }
         
         Enemies.OnEnemySpawned += (e) => { var p = new EnemySpawn { EnemyId = e.Id, Position = e.Position, MaxHealth = e.MaxHealth, DataId = e.DataId }; Broadcast(p); };
         Enemies.OnEnemyDied += (e) => {
@@ -90,7 +101,7 @@ public class ServerRoom
                 // If inventory is full, we could ignore it, but for now we just overwrite or do nothing.
                 // Let's just consume health potions instantly if not full health.
                 if (i.Info.Category == ItemCategory.Consumable && i.Info.Name == "Health Potion" && p.CurrentHealth < p.MaxHealth) {
-                    p.CurrentHealth = Math.Min(p.CurrentHealth + i.Info.StatBonus, p.MaxHealth);
+                    p.CurrentHealth = Math.Min(p.MaxHealth, p.CurrentHealth + i.Info.StatBonus);
                     // we remove it from inventory immediately if picked up
                     for (int slot = 0; slot < p.Inventory.Length; slot++) {
                         if (p.Inventory[slot].ItemId == i.Info.ItemId) { p.Inventory[slot] = new ItemInfo(); break; }
@@ -99,6 +110,68 @@ public class ServerRoom
             }
             Broadcast(new ItemPickup { ItemId = i.Id, PlayerId = pid });
         };
+
+        ApplyMapPlacements();
+    }
+
+    private void ApplyMapPlacements()
+    {
+        if (Map == null) return;
+        int tile = Map.TileSize > 0 ? Map.TileSize : 32;
+
+        foreach (var portal in Map.StaticPortals)
+        {
+            // TargetRoomId string is resolved by ServerNetworking when used; store hashed negative id lookup via name.
+            // For static maps we encode target as room template id in the portal Name and use TargetRoomId=-1 sentinel with Name carrying "goto:{id}".
+            var worldPos = new Vector2(portal.X * tile + tile / 2f, portal.Y * tile + tile / 2f);
+            string label = string.IsNullOrWhiteSpace(portal.Name) ? portal.TargetRoomId : portal.Name;
+            SpawnPortal(worldPos, ResolveTemplateTarget(portal.TargetRoomId), label);
+        }
+
+        foreach (var spawner in Map.SpawnerPlacements)
+        {
+            var worldPos = new Vector2(spawner.X * tile + tile / 2f, spawner.Y * tile + tile / 2f);
+            if (World.IsWalkable(worldPos))
+                Spawners.CreateSpawner(worldPos, 100, 8);
+        }
+
+        foreach (var enemy in Map.EnemySpawns)
+        {
+            var worldPos = new Vector2(enemy.X * tile + tile / 2f, enemy.Y * tile + tile / 2f);
+            string enemyId = string.IsNullOrWhiteSpace(enemy.EnemyId) ? "enemy_goblin" : enemy.EnemyId;
+            Enemies.SpawnEnemy(worldPos, enemyId, -1);
+        }
+    }
+
+    private static int ResolveTemplateTarget(string targetRoomId)
+    {
+        // Negative template markers used by portal use handler: -1 forest, -2 dungeon, else 0 nexus.
+        return targetRoomId switch
+        {
+            "room_forest" => -1,
+            "room_dungeon" => -2,
+            "room_beach" => -1,
+            _ => 0,
+        };
+    }
+
+    public Vector2 PickSpawnPosition()
+    {
+        int tile = World.TileSize > 0 ? World.TileSize : 32;
+        if (Map?.PlayerSpawns is { Count: > 0 })
+        {
+            var sp = Map.PlayerSpawns[new Random().Next(Map.PlayerSpawns.Count)];
+            return new Vector2(sp.X * tile + tile / 2f, sp.Y * tile + tile / 2f);
+        }
+
+        Vector2 spawnPos = new Vector2(World.Width * tile / 2f, World.Height * tile / 2f);
+        for (int i = 0; i < 100; i++)
+        {
+            var tp = new Vector2(new Random().Next(tile, Math.Max(tile + 1, (World.Width - 2) * tile)),
+                new Random().Next(tile, Math.Max(tile + 1, (World.Height - 2) * tile)));
+            if (World.IsWalkable(tp)) return tp;
+        }
+        return spawnPos;
     }
 
     public void SpawnPortal(Vector2 pos, int targetRoomId, string name, int? forcedId = null)

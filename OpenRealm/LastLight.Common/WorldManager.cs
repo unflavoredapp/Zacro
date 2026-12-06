@@ -10,7 +10,7 @@ public class WorldManager
     public int TileSize { get; private set; }
     public TileType[,] Tiles { get; private set; } = null!;
 
-    public enum GenerationStyle { Biomes, Dungeon, Nexus }
+    public enum GenerationStyle { Biomes, Dungeon, Nexus, Static }
     private enum BiomeType { Forest, Desert, Swamp, Mountains }
 
     public void GenerateWorld(int seed, int width, int height, int tileSize, GenerationStyle style = GenerationStyle.Biomes)
@@ -21,6 +21,15 @@ public class WorldManager
         Tiles = new TileType[width, height];
         
         var random = new Random(seed);
+
+        if (style == GenerationStyle.Static)
+        {
+            // Caller should use LoadStatic; fall back to empty grass court.
+            for (int x = 0; x < width; x++)
+                for (int y = 0; y < height; y++)
+                    Tiles[x, y] = (x == 0 || x == width - 1 || y == 0 || y == height - 1) ? TileType.Wall : TileType.Grass;
+            return;
+        }
 
         if (style == GenerationStyle.Nexus)
         {
@@ -46,6 +55,20 @@ public class WorldManager
             for(int y = startY - 2; y <= startY + 2; y++)
                 if(x > 0 && x < width - 1 && y > 0 && y < height - 1)
                     Tiles[x, y] = TileType.Grass;
+    }
+
+    /// <summary>Load a hand-authored map from the OpenRealm-style map editor.</summary>
+    public void LoadStatic(TileType[,] tiles, int tileSize = 32)
+    {
+        Width = tiles.GetLength(0);
+        Height = tiles.GetLength(1);
+        TileSize = tileSize;
+        Tiles = tiles;
+    }
+
+    public void LoadStatic(MapDocument map)
+    {
+        LoadStatic(map.ToTileGrid(), map.TileSize > 0 ? map.TileSize : 32);
     }
 
     private void GenerateBiomes(Random random, int width, int height)

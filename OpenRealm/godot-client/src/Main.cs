@@ -168,10 +168,19 @@ public partial class Main : Node
 		}
 	}
 
-	private void OnWorldInit(int seed, int width, int height, int tileSize, int style, float cleanupTimer)
+	private void OnWorldInit(int seed, int width, int height, int tileSize, int style, float cleanupTimer, string mapId = "")
 	{
-		GD.Print($"World Init: Seed={seed}, Size={width}x{height}, Style={(WorldManager.GenerationStyle)style}");
-		_worldManager.GenerateWorld(seed, width, height, tileSize, (WorldManager.GenerationStyle)style);
+		var genStyle = (WorldManager.GenerationStyle)style;
+		GD.Print($"World Init: Seed={seed}, Size={width}x{height}, Style={genStyle}, MapId={mapId}");
+		if (genStyle == WorldManager.GenerationStyle.Static && !string.IsNullOrEmpty(mapId)
+			&& GameDataManager.Maps.TryGetValue(mapId, out var map))
+		{
+			_worldManager.LoadStatic(map);
+		}
+		else
+		{
+			_worldManager.GenerateWorld(seed, width, height, tileSize, genStyle);
+		}
 		_world.Generate(_worldManager, width, height);
 	}
 
