@@ -289,6 +289,38 @@ body {
   word-break: break-all;
 }
 
+.file-host {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.55rem !important;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--line);
+}
+
+.file-host[hidden] {
+  display: none !important;
+}
+
+.file-host__label {
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.file-host a {
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 0.78rem;
+  text-decoration: none;
+  word-break: break-all;
+}
+
+.file-host a:hover,
+.file-host a:focus-visible {
+  text-decoration: underline;
+}
+
 #preview-body {
   margin: 0;
   flex: 1;

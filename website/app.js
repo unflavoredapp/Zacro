@@ -20,6 +20,8 @@ const el = {
   previewTitle: document.getElementById("preview-title"),
   previewPath: document.getElementById("preview-path"),
   previewBody: document.getElementById("preview-body"),
+  fileHost: document.getElementById("file-host"),
+  fileHostLink: document.getElementById("file-host-link"),
 };
 
 function escapeHtml(v) {
@@ -193,10 +195,28 @@ function isText(path) {
   return TEXT_EXT.test(base) || ["readme", "license", "dockerfile", "makefile"].includes(base.toLowerCase());
 }
 
+async function assignFileHost(node) {
+  el.fileHost.hidden = true;
+  try {
+    const res = await fetch(
+      `/api/file-id?repo=${encodeURIComponent(state.repo.name)}&path=${encodeURIComponent(node.path)}`
+    );
+    if (!res.ok) throw new Error("id");
+    const data = await res.json();
+    el.fileHostLink.textContent = data.host;
+    el.fileHostLink.href = data.localUrl || data.url;
+    el.fileHostLink.title = data.url;
+    el.fileHost.hidden = false;
+  } catch {
+    el.fileHost.hidden = true;
+  }
+}
+
 async function previewFile(node) {
   el.previewTitle.textContent = node.name;
   el.previewPath.textContent = node.path;
   el.previewBody.innerHTML = "<code>Loading…</code>";
+  assignFileHost(node);
 
   const raw = `https://raw.githubusercontent.com/${USER}/${state.repo.name}/main/${node.path}`;
   const gh = `https://github.com/${USER}/${state.repo.name}/blob/main/${node.path}`;
@@ -225,6 +245,7 @@ async function selectRepo(repo) {
   el.previewTitle.textContent = "Preview";
   el.previewPath.textContent = "Select a file";
   el.previewBody.innerHTML = "<code>Open a file from the tree.</code>";
+  el.fileHost.hidden = true;
   el.outlineTree.innerHTML = `<p style="padding:1rem;color:var(--ink-soft)">Loading deep tree…</p>`;
 
   try {
