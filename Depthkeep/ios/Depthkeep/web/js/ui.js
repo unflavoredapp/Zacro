@@ -570,9 +570,9 @@ export class UI {
           <button type="button" class="cmz-detail-preview" title="${ok ? "Craft" : stationOk ? "Need parts" : "Need station"}">${itemIconHtml(recipe.out.item)}</button>
           <div class="cmz-detail-copy">
             <div class="cmz-detail-name">${recipe.name.replace(/ x\d+$/, "")}</div>
+            <button type="button" class="cmz-inspect-btn">Inspect material</button>
             <p class="cmz-detail-desc">${blurb}</p>
             <ul class="cmz-detail-facts">${facts.map((f) => `<li>${f}</li>`).join("")}</ul>
-            <button type="button" class="cmz-inspect-btn">Inspect material</button>
           </div>
         `;
         detail.querySelector(".cmz-detail-preview")?.addEventListener("click", () => {

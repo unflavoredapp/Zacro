@@ -1039,7 +1039,7 @@ body.playing #title-screen { display: none; }
   color: #ff8a6a;
 }
 .cmz-inspect-btn {
-  margin-top: 6px;
+  margin: 0 0 6px;
   border: 1px solid rgba(85, 170, 255, 0.45);
   background: rgba(12, 28, 48, 0.75);
   color: #9ed4ff;
@@ -1276,6 +1276,15 @@ body.playing #title-screen { display: none; }
 .cmz-empty { opacity: 0.7; text-align: center; color: #9ed4ff; }
 
 body.menu-open #touch-layer { opacity: 0 !important; pointer-events: none !important; }
+/* Allow finger-scroll inside menus (html/body use touch-action: none for gameplay) */
+body.menu-open .sheet,
+body.menu-open .cmz-pane,
+body.menu-open .cmz-sublist,
+body.menu-open .cmz-recipe-col,
+body.menu-open .cmz-grid,
+body.menu-open .cmz-detail-stack {
+  touch-action: pan-y;
+}
 
 /* Short landscape — last so it wins over base craft rules */
 @media (orientation: landscape) and (max-height: 480px) {
