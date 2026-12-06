@@ -60,3 +60,18 @@ export function levelBonuses(level) {
     gunDamage: 1 + (L - 1) * 0.012,
   };
 }
+
+/**
+ * Storage + world reach grow with level.
+ * Low levels keep a tight pack and short stream ring; leveling expands both.
+ */
+export function storageCapacity(level) {
+  const L = Math.max(1, Math.min(40, level | 0));
+  // Unique inventory stacks: 10 @ Lv1 → 28 @ Lv10+
+  const invSlots = Math.min(28, 10 + (L - 1) * 2);
+  // Keep crate cells: 8 @ Lv1 → 30 @ Lv12+
+  const crateSlots = Math.min(30, 8 + (L - 1) * 2);
+  // Chunk stream radius: 2 @ Lv1–3, 3 @ Lv4–8, 4 @ Lv9+
+  const loadRadius = L >= 9 ? 4 : L >= 4 ? 3 : 2;
+  return { invSlots, crateSlots, loadRadius };
+}

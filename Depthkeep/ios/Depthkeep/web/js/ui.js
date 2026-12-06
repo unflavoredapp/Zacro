@@ -210,10 +210,6 @@ function itemIconHtml(key) {
   return `<span class="glyph">${item.glyph || "?"}</span>`;
 }
 
-const CRATE_SLOTS = 30; // 5×6 fits above hotbar
-const INV_SLOTS_CRAFT = 24; // 4×6 fits above hotbar
-const INV_SLOTS_CRATE = 30; // 5×6
-
 export class UI {
   constructor(player, projects = null) {
     this.player = player;
@@ -223,8 +219,8 @@ export class UI {
     this.hpPct = document.getElementById("hp-pct");
     this.energyPct = document.getElementById("energy-pct");
     this.distanceLabel = document.getElementById("distance-label");
-    this.levelLabel = document.getElementById("level-label");
-    this.xpFill = document.getElementById("xp-fill");
+    this.xpFooterLabel = document.getElementById("xp-footer-label");
+    this.xpFooterFill = document.getElementById("xp-footer-fill");
     this.fpsLabel = document.getElementById("fps-label");
     this.weaponReadout = document.getElementById("weapon-readout");
     this.toastEl = document.getElementById("toast");
@@ -244,39 +240,34 @@ export class UI {
     this.invQuery = "";
     this.invSort = "name";
     this.inspectKey = null;
-    if (!player.crate) player.crate = Array(CRATE_SLOTS).fill(null);
+    player._syncStorageCapacity?.();
     this._seedCrateIfEmpty();
     this.bindPanel();
     this.renderHotbar(true);
   }
 
+  _invCap() {
+    return this.player.invSlotCapacity?.() ?? 10;
+  }
+
+  _crateCap() {
+    return this.player.crateSlotCapacity?.() ?? 8;
+  }
+
   _seedCrateIfEmpty() {
     const p = this.player;
-    if (!p.crate) p.crate = Array(CRATE_SLOTS).fill(null);
+    p._syncStorageCapacity?.();
+    if (!p.crate) p.crate = Array(this._crateCap()).fill(null);
     if (p.crate.some((c) => c)) return;
+    // Small starter stash — leave half the Lv1 crate empty for stashing
     const seed = [
-      { key: "rifle", count: 1 },
-      { key: "pistol", count: 1 },
-      { key: "pick_wood", count: 1 },
-      { key: "axe", count: 1 },
-      { key: "compass", count: 1 },
-      { key: "ammo", count: 2500 },
-      { key: "iron", count: 42 },
-      { key: "gold", count: 24 },
-      { key: "wood", count: 64 },
-      { key: "stone", count: 80 },
-      { key: "brick", count: 48 },
-      { key: "loot", count: 3 },
-      { key: "coal", count: 16 },
-      { key: "dirt", count: 32 },
-      { key: "plank", count: 40 },
-      { key: "stick", count: 32 },
-      { key: "glass", count: 16 },
-      { key: "workbench_oak", count: 1 },
-      { key: "lantern", count: 2 },
-      { key: "oil_lamp_bronze", count: 1 },
+      { key: "wood", count: 16 },
+      { key: "stone", count: 16 },
+      { key: "stick", count: 8 },
+      { key: "coal", count: 4 },
     ];
-    seed.forEach((s, i) => {
+    const cap = this._crateCap();
+    seed.slice(0, Math.min(seed.length, Math.max(1, Math.floor(cap / 2)))).forEach((s, i) => {
       p.crate[i] = { key: s.key, count: s.count };
     });
   }
@@ -347,11 +338,34 @@ export class UI {
     this.distanceLabel.textContent = `${band.lo}-${band.hi} Max${biomeTag}${modeTag}`;
 
     const progress = p.xpProgress?.() || { level: 1, xp: 0, need: 40, pct: 0 };
-    if (this.levelLabel) this.levelLabel.textContent = `Lv ${progress.level}`;
-    if (this.xpFill) this.xpFill.style.width = `${Math.round(Math.max(0, Math.min(1, progress.pct)) * 100)}%`;
+    const xpNeed = Math.max(1, progress.need | 0);
+    const xpHave = Math.max(0, progress.xp | 0);
+    if (this.xpFooterLabel) {
+      this.xpFooterLabel.textContent = `Lv ${progress.level} · ${xpHave}/${xpNeed}`;
+    }
+    if (this.xpFooterFill) {
+      this.xpFooterFill.style.width = `${Math.round(Math.max(0, Math.min(1, progress.pct)) * 100)}%`;
+    }
+
+    if (p._bagFull) {
+      p._bagFull = false;
+      this.toast("Bag full — level up for more slots");
+    }
 
     const ups = p.consumeLevelUps?.() || 0;
-    if (ups) this.toast(ups > 1 ? `Level up ×${ups} → ${p.level}` : `Level up → ${p.level}`);
+    if (ups) {
+      const inv = p.invSlotCapacity?.() ?? 0;
+      const crate = p.crateSlotCapacity?.() ?? 0;
+      this.toast(
+        ups > 1
+          ? `Level up ×${ups} → Lv ${p.level} · bag ${inv} · crate ${crate}`
+          : `Level up → Lv ${p.level} · bag ${inv} · crate ${crate}`
+      );
+      if (this.panelOpen) {
+        if (this.mode === "craft") this.renderCraft();
+        else this.renderInv();
+      }
+    }
 
     this._fpsAcc += dt;
     this._fpsFrames += 1;
@@ -530,56 +544,68 @@ export class UI {
     upper.appendChild(mid);
     left.appendChild(upper);
 
-    const detail = document.createElement("div");
-    detail.className = "cmz-detail";
-    if (recipe) {
-      const out = ITEMS[recipe.out.item];
-      const stationOk = !recipe.station || p.nearStation?.(recipe.station);
-      const partsOk = recipe.need.every((n) => p.count(n.item) >= n.count);
-      const ok = partsOk && stationOk;
-      const needStr = recipe.need.map((n) => ITEMS[n.item]?.name || n.item).join(", ");
-      const inspect = formatInspect(recipe.out.item);
-      const stationLine = recipe.station
-        ? stationOk
-          ? `Station: ${recipe.station} (nearby)`
-          : `Requires nearby ${recipe.station}`
-        : null;
-      const proj = recipe.project ? PROJECTS[recipe.project] : null;
-      const projectLine = proj
-        ? `Project: ${proj.name} · ${proj.stages.length} stages — ${proj.blurb}`
-        : recipe.blueprint && recipe.grants?.length
-          ? `Kit: ${recipe.grants.map((g) => `${ITEMS[g.item]?.name || g.item}×${g.count}`).join(", ")}`
-          : null;
-      const desc =
-        projectLine ||
-        inspect.lines.find((l) => l.startsWith("Used in:") || l.startsWith("World use:") || l.startsWith("Hardness:")) ||
-        this._recipeDesc(recipe, out);
-      detail.innerHTML = `
-        <button type="button" class="cmz-detail-preview" title="${ok ? "Craft" : stationOk ? "Need parts" : "Need station"}">${itemIconHtml(recipe.out.item)}</button>
-        <div class="cmz-detail-copy">
-          <div class="cmz-detail-name">${recipe.name.replace(/ x\d+$/, "")}</div>
-          <div class="cmz-detail-need">Components: ${needStr}</div>
-          ${stationLine ? `<div class="cmz-detail-station${stationOk ? "" : " locked"}">${stationLine}</div>` : ""}
-          <div class="cmz-detail-desc">${desc}</div>
-          <button type="button" class="cmz-inspect-btn">Inspect material</button>
-        </div>
-      `;
-      detail.querySelector(".cmz-detail-preview")?.addEventListener("click", () => {
-        if (!partsOk) this.toast("Need parts");
-        else if (!stationOk) this.toast(`Stand near a ${recipe.station}`);
-        else this._doCraft(recipe);
-      });
-      detail.querySelector(".cmz-inspect-btn")?.addEventListener("click", () => {
-        this.inspectKey = recipe.out.item;
-        this._showInspect(recipe.out.item);
-      });
+    // Dedicated scroll stack under the browser — never paints over the sublist
+    const detailStack = document.createElement("div");
+    detailStack.className = "cmz-detail-stack";
+
+    if (this.inspectKey) {
+      left.classList.add("inspecting");
+      detailStack.appendChild(this._buildInspectCard(this.inspectKey));
     } else {
-      detail.innerHTML = `<p class="cmz-empty">No recipes in this group.</p>`;
+      const detail = document.createElement("div");
+      detail.className = "cmz-detail";
+      if (recipe) {
+        const out = ITEMS[recipe.out.item];
+        const stationOk = !recipe.station || p.nearStation?.(recipe.station);
+        const partsOk = recipe.need.every((n) => p.count(n.item) >= n.count);
+        const ok = partsOk && stationOk;
+        const needStr = recipe.need.map((n) => ITEMS[n.item]?.name || n.item).join(", ");
+        const inspect = formatInspect(recipe.out.item);
+        const stationLine = recipe.station
+          ? stationOk
+            ? `Station: ${recipe.station} (nearby)`
+            : `Requires nearby ${recipe.station}`
+          : null;
+        const proj = recipe.project ? PROJECTS[recipe.project] : null;
+        const projectLine = proj
+          ? `Project: ${proj.name} · ${proj.stages.length} stages — ${proj.blurb}`
+          : recipe.blueprint && recipe.grants?.length
+            ? `Kit: ${recipe.grants.map((g) => `${ITEMS[g.item]?.name || g.item}×${g.count}`).join(", ")}`
+            : null;
+        const blurb = this._recipeDesc(recipe, out);
+        const facts = [];
+        if (needStr) facts.push(`Components: ${needStr}`);
+        if (stationLine) facts.push(stationLine);
+        if (projectLine) facts.push(projectLine);
+        for (const line of inspect.lines) {
+          if (!facts.includes(line)) facts.push(line);
+        }
+        detail.innerHTML = `
+          <button type="button" class="cmz-detail-preview" title="${ok ? "Craft" : stationOk ? "Need parts" : "Need station"}">${itemIconHtml(recipe.out.item)}</button>
+          <div class="cmz-detail-copy">
+            <div class="cmz-detail-name">${recipe.name.replace(/ x\d+$/, "")}</div>
+            <button type="button" class="cmz-inspect-btn">Inspect material</button>
+            <p class="cmz-detail-desc">${blurb}</p>
+            <ul class="cmz-detail-facts">${facts.map((f) => `<li>${f}</li>`).join("")}</ul>
+          </div>
+        `;
+        detail.querySelector(".cmz-detail-preview")?.addEventListener("click", () => {
+          if (!partsOk) this.toast("Need parts");
+          else if (!stationOk) this.toast(`Stand near a ${recipe.station}`);
+          else this._doCraft(recipe);
+        });
+        detail.querySelector(".cmz-inspect-btn")?.addEventListener("click", () => {
+          this.inspectKey = recipe.out.item;
+          this._showInspect(recipe.out.item);
+        });
+      } else {
+        detail.innerHTML = `<p class="cmz-empty">No recipes in this group.</p>`;
+      }
+      detailStack.appendChild(detail);
+      const projectCard = this._buildProjectCard();
+      if (projectCard) detailStack.appendChild(projectCard);
     }
-    left.appendChild(detail);
-    if (this.inspectKey) left.appendChild(this._buildInspectCard(this.inspectKey));
-    const projectCard = this._buildProjectCard();
-    if (projectCard) left.appendChild(projectCard);
+    left.appendChild(detailStack);
 
     const foot = document.createElement("div");
     foot.className = "cmz-ingredients";
@@ -607,9 +633,11 @@ export class UI {
 
     const right = document.createElement("div");
     right.className = "cmz-pane inv-pane";
-    right.innerHTML = `<div class="cmz-pane-title orange">INVENTORY</div>`;
+    const invCap = this._invCap();
+    const invUsed = p.usedInvSlots?.() ?? 0;
+    right.innerHTML = `<div class="cmz-pane-title orange">INVENTORY</div><div class="cmz-cap-line">Slots ${invUsed}/${invCap}</div>`;
     right.appendChild(this._buildSearchSortBar());
-    right.appendChild(this._buildInvGrid("inv", this._invSlots(INV_SLOTS_CRAFT), false, 4));
+    right.appendChild(this._buildInvGrid("inv", this._invSlots(invCap), false, 4));
 
     layout.appendChild(left);
     layout.appendChild(right);
@@ -689,15 +717,28 @@ export class UI {
     if (this.mode === "craft") {
       const pane = this.craftBody?.querySelector(".inv-pane");
       const grid = pane?.querySelector(".cmz-grid");
-      if (grid) grid.replaceWith(this._buildInvGrid("inv", this._invSlots(INV_SLOTS_CRAFT), false, 4));
+      const cap = pane?.querySelector(".cmz-cap-line");
+      if (cap) {
+        const invCap = this._invCap();
+        const invUsed = this.player.usedInvSlots?.() ?? 0;
+        cap.textContent = `Slots ${invUsed}/${invCap}`;
+      }
+      if (grid) grid.replaceWith(this._buildInvGrid("inv", this._invSlots(this._invCap()), false, 4));
       return;
     }
     const panes = this.invBody?.querySelectorAll(".cmz-pane");
     if (!panes?.length) return;
     const crateGrid = panes[0]?.querySelector(".cmz-grid");
     const invGrid = panes[1]?.querySelector(".cmz-grid");
+    const crateCap = panes[0]?.querySelector(".cmz-cap-line");
+    const invCapLine = panes[1]?.querySelector(".cmz-cap-line");
+    if (crateCap) crateCap.textContent = `Slots ${this._crateSlots().filter(Boolean).length}/${this._crateCap()}`;
+    if (invCapLine) {
+      const invCap = this._invCap();
+      invCapLine.textContent = `Slots ${this.player.usedInvSlots?.() ?? 0}/${invCap}`;
+    }
     if (crateGrid) crateGrid.replaceWith(this._buildInvGrid("crate", this._crateSlots(), true, 5));
-    if (invGrid) invGrid.replaceWith(this._buildInvGrid("inv", this._invSlots(INV_SLOTS_CRATE), false, 5));
+    if (invGrid) invGrid.replaceWith(this._buildInvGrid("inv", this._invSlots(this._invCap()), false, 5));
   }
 
   _buildInspectCard(key) {
@@ -842,30 +883,33 @@ export class UI {
     return card;
   }
 
-  _invSlots(n = INV_SLOTS_CRAFT) {
+  _invSlots(n = null) {
     const p = this.player;
+    const cap = n ?? this._invCap();
     let entries = Object.keys(p.inventory)
       .filter((k) => p.count(k) > 0)
       .map((key) => ({ key, count: p.count(key) }));
     entries = filterItemEntries(entries, this.invQuery);
     entries = sortItemEntries(entries, this.invSort);
     const slots = [...entries];
-    while (slots.length < n) slots.push(null);
-    return slots.slice(0, n);
+    while (slots.length < cap) slots.push(null);
+    return slots.slice(0, cap);
   }
 
   _crateSlots() {
     const p = this.player;
-    if (!p.crate) p.crate = Array(CRATE_SLOTS).fill(null);
+    p._syncStorageCapacity?.();
+    const cap = this._crateCap();
+    if (!p.crate) p.crate = Array(cap).fill(null);
     const filled = [];
-    p.crate.forEach((cell, index) => {
+    p.crate.slice(0, cap).forEach((cell, index) => {
       if (cell?.key) filled.push({ ...cell, _index: index });
     });
     let entries = filterItemEntries(filled, this.invQuery);
     entries = sortItemEntries(entries, this.invSort);
     const slots = [...entries];
-    while (slots.length < CRATE_SLOTS) slots.push(null);
-    return slots.slice(0, CRATE_SLOTS);
+    while (slots.length < cap) slots.push(null);
+    return slots.slice(0, cap);
   }
 
   _buildInvGrid(side, slots, isCrate, cols) {
@@ -901,13 +945,12 @@ export class UI {
     const cursor = this.invCursor;
 
     if (!cursor) {
-      const key = knownKey || (isCrate ? p.crate?.[index]?.key : this._invSlots(INV_SLOTS_CRATE).find((c) => c?._index === index)?.key);
       // For inv side, index is view index when not using _index — resolve key
       let resolvedKey = knownKey;
       if (!resolvedKey) {
         if (isCrate) resolvedKey = p.crate?.[index]?.key;
         else {
-          const slots = this._invSlots(this.mode === "craft" ? INV_SLOTS_CRAFT : INV_SLOTS_CRATE);
+          const slots = this._invSlots(this._invCap());
           resolvedKey = slots[index]?.key;
         }
       }
@@ -955,7 +998,9 @@ export class UI {
 
   _transfer(fromSide, fromIndex, toSide, toIndex, fromKeyHint = null) {
     const p = this.player;
-    if (!p.crate) p.crate = Array(CRATE_SLOTS).fill(null);
+    p._syncStorageCapacity?.();
+    if (!p.crate) p.crate = Array(this._crateCap()).fill(null);
+    const crateCap = this._crateCap();
 
     const takeFromInv = (key, count) => p.takeItem(key, count);
     const addToInv = (key, count) => p.addItem(key, count);
@@ -975,10 +1020,17 @@ export class UI {
 
     if (toSide === "crate") {
       // Prefer destination index; if occupied by other item, find first empty
-      let dest = toIndex;
+      let dest = Math.min(toIndex, crateCap - 1);
       if (p.crate[dest] && p.crate[dest].key !== fromCell.key) {
-        const empty = p.crate.findIndex((c) => !c);
+        const empty = p.crate.findIndex((c, i) => i < crateCap && !c);
         if (empty >= 0) dest = empty;
+        else {
+          // Crate full — put item back
+          if (fromSide === "crate") p.crate[fromIndex] = fromCell;
+          else addToInv(fromCell.key, fromCell.count);
+          this.toast("Crate full — level up for more slots");
+          return;
+        }
       }
       const existing = p.crate[dest];
       if (existing?.key === fromCell.key) {
@@ -988,10 +1040,22 @@ export class UI {
       } else {
         p.crate[dest] = { key: fromCell.key, count: fromCell.count };
         if (fromSide === "crate") p.crate[fromIndex] = existing;
-        else addToInv(existing.key, existing.count);
+        else {
+          if (!addToInv(existing.key, existing.count)) {
+            p.crate[fromIndex] = existing;
+            this.toast("Bag full — level up for more slots");
+          }
+        }
       }
     } else {
-      addToInv(fromCell.key, fromCell.count);
+      const added = addToInv(fromCell.key, fromCell.count);
+      if (!added) {
+        // Restore to crate
+        if (fromSide === "crate") p.crate[fromIndex] = fromCell;
+        this.toast("Bag full — level up for more slots");
+      } else if (added < fromCell.count && fromSide === "crate") {
+        p.crate[fromIndex] = { key: fromCell.key, count: fromCell.count - added };
+      }
     }
   }
 
@@ -1006,14 +1070,18 @@ export class UI {
 
     const cratePane = document.createElement("div");
     cratePane.className = "cmz-pane";
-    cratePane.innerHTML = `<div class="cmz-pane-title crimson">CRATE</div>`;
+    const crateCap = this._crateCap();
+    const crateUsed = this._crateSlots().filter(Boolean).length;
+    cratePane.innerHTML = `<div class="cmz-pane-title crimson">CRATE</div><div class="cmz-cap-line">Slots ${crateUsed}/${crateCap}</div>`;
     cratePane.appendChild(this._buildSearchSortBar());
     cratePane.appendChild(this._buildInvGrid("crate", this._crateSlots(), true, 5));
 
     const invPane = document.createElement("div");
     invPane.className = "cmz-pane";
-    invPane.innerHTML = `<div class="cmz-pane-title crimson">INVENTORY</div>`;
-    invPane.appendChild(this._buildInvGrid("inv", this._invSlots(INV_SLOTS_CRATE), false, 5));
+    const invCap = this._invCap();
+    const invUsed = this.player.usedInvSlots?.() ?? 0;
+    invPane.innerHTML = `<div class="cmz-pane-title crimson">INVENTORY</div><div class="cmz-cap-line">Slots ${invUsed}/${invCap}</div>`;
+    invPane.appendChild(this._buildInvGrid("inv", this._invSlots(invCap), false, 5));
     if (this.inspectKey) invPane.appendChild(this._buildInspectCard(this.inspectKey));
 
     layout.appendChild(cratePane);

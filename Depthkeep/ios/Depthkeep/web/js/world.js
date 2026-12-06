@@ -5,12 +5,17 @@ import { faceTileIndex, getBlockAtlas, tileUVs } from "./textures.js";
 
 export const CHUNK = 16;
 export const WORLD_H = 40;
-/** How many chunks around the player stay loaded (radius). 3 => 7×7 — fills the view with ground. */
-export const LOAD_RADIUS = 3;
+const _mobileClient = typeof navigator !== "undefined" && (
+  (typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)")?.matches)
+  || "ontouchstart" in (typeof window !== "undefined" ? window : {})
+  || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "")
+);
+/** How many chunks around the player stay loaded (radius). Mobile uses 2 (5×5) to cut mesh cost. */
+export const LOAD_RADIUS = _mobileClient ? 2 : 3;
 /** Generate at most this many new chunks per frame while walking. */
-export const GEN_PER_FRAME = 2;
+export const GEN_PER_FRAME = _mobileClient ? 1 : 2;
 /** Build dirty chunk meshes per frame (outer ring); stand 3×3 is sync. */
-export const MESHES_PER_FRAME = 2;
+export const MESHES_PER_FRAME = _mobileClient ? 1 : 2;
 
 function hash2(x, z) {
   let n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
@@ -952,7 +957,8 @@ export class World {
    * Stream chunks as the player walks. Call every frame.
    * Spreads generation + meshing so low-end devices don't hitch.
    */
-  updateChunks(wx, wz) {
+  updateChunks(wx, wz, radius = LOAD_RADIUS) {
+    const R = Math.max(1, radius | 0);
     const { cx, cz } = this.worldToChunk(wx, wz);
 
     // Sync + mesh a 3×3 under the player so ground is never invisible
@@ -969,12 +975,12 @@ export class World {
 
     if (cx !== this._lastPlayerChunk.cx || cz !== this._lastPlayerChunk.cz) {
       this._lastPlayerChunk = { cx, cz };
-      // Outer ring streams in over subsequent frames
-      this.ensureRadius(wx, wz, LOAD_RADIUS, false);
+      // Outer ring streams in over subsequent frames (radius grows with player level)
+      this.ensureRadius(wx, wz, R, false);
 
       // Drop anything outside the live ring so RAM stays flat on phones
       for (const [key, chunk] of [...this.chunks]) {
-        if (Math.abs(chunk.cx - cx) > LOAD_RADIUS || Math.abs(chunk.cz - cz) > LOAD_RADIUS) {
+        if (Math.abs(chunk.cx - cx) > R || Math.abs(chunk.cz - cz) > R) {
           this._disposeChunk(chunk);
           this.chunks.delete(key);
           this._meshQueue = this._meshQueue.filter((c) => c !== chunk);
@@ -982,7 +988,7 @@ export class World {
         }
       }
     } else {
-      this.ensureRadius(wx, wz, LOAD_RADIUS, false);
+      this.ensureRadius(wx, wz, R, false);
     }
 
     this.rebuildGen(GEN_PER_FRAME);

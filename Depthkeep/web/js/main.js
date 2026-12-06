@@ -19,9 +19,13 @@ unifyItemDefinitions();
 getBlockAtlas();
 
 const canvas = document.getElementById("game");
-// No AA + capped DPR keeps fill-rate down on older phones while chunks stream in
+const isCoarsePointer = window.matchMedia?.("(pointer: coarse)")?.matches
+  || "ontouchstart" in window
+  || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "");
+// Phones (esp. WKWebView) report DPR 2–3; keep fill-rate low to avoid hitching
+const PIXEL_RATIO_CAP = isCoarsePointer ? 1.0 : 1.5;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PIXEL_RATIO_CAP));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -29,9 +33,9 @@ const scene = new THREE.Scene();
 // Sky slightly distinct from fog so fading ground doesn't read as empty void
 scene.background = new THREE.Color(0x7aa7bc);
 // Soft volumetric-feel fog — near enough for forest depth, far enough that load ring holds turf
-scene.fog = new THREE.Fog(0x7a9e8e, 38, 118);
+scene.fog = new THREE.Fog(0x7a9e8e, 38, isCoarsePointer ? 96 : 118);
 
-const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.08, 130);
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.08, isCoarsePointer ? 108 : 130);
 camera.rotation.order = "YXZ";
 scene.add(camera); // required so FPS viewmodel children render
 const hemi = new THREE.HemisphereLight(0xc5d8e4, 0x4a3a28, 1.05);
@@ -67,7 +71,7 @@ let wasNight = false;
 let saveAcc = 0;
 let pointerLocked = false;
 
-const lookState = { active: false, id: null, x: 0, y: 0 };
+const lookState = { active: false, id: null, x: 0, y: 0, touch: false };
 const joy = {
   active: false,
   id: null,
@@ -76,10 +80,16 @@ const joy = {
   dx: 0,
   dy: 0,
 };
+/** Last time the player touched look/stick — used to defer chunk hitch while aiming */
+let lastInputAt = 0;
+function markInput() {
+  lastInputAt = performance.now();
+}
 
 function resize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PIXEL_RATIO_CAP));
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
@@ -123,8 +133,14 @@ function applySky() {
   scene.background.copy(col);
   scene.fog.color.copy(fogCol);
   // Day: soft haze past mid-distance; night: closer fog for depth + mood
-  scene.fog.near = night ? 16 : 36;
-  scene.fog.far = night ? 92 : 128;
+  // Mobile: tighter fog + camera far cuts draw distance without empty voids
+  scene.fog.near = night ? (isCoarsePointer ? 14 : 16) : (isCoarsePointer ? 28 : 36);
+  scene.fog.far = night ? (isCoarsePointer ? 78 : 92) : (isCoarsePointer ? 100 : 128);
+  const nextFar = isCoarsePointer ? (night ? 90 : 108) : 130;
+  if (camera.far !== nextFar) {
+    camera.far = nextFar;
+    camera.updateProjectionMatrix();
+  }
   sun.intensity = night ? 0.02 : 1.15;
   sun.color.setHex(night ? 0x334466 : 0xffe6c4);
   moon.intensity = night ? 0.62 : 0.0;
@@ -160,90 +176,59 @@ function startNew() {
       player.pitch = world.spawn.pitch ?? -0.08;
       player.syncCamera();
       player.applyGameMode(modeId);
+      player.level = 1;
+      player.xp = 0;
+      player._exploreBands = new Set();
+      player._pendingLevelUps = 0;
+      player._applyLevelStats?.();
+      player._syncStorageCapacity?.();
       player.inventory = emptyInventory();
-      Object.assign(player.inventory, {
-        dirt: 12,
-        wood: 16,
-        plank: 32,
-        stone: 32,
-        coal: 16,
-        iron: 16,
-        gold: 4,
-        brick: 24,
-        plaster: 12,
-        stick: 24,
-        glass: 16,
-        // Start basic — progress through firearms & BloodStone by mining farther/deeper
-        pick_wood: 1,
-        axe: 1,
-        compass: 1,
-        pistol: 1,
-        ammo: mode.forceDragon ? 120 : 60,
-        lantern: 4,
-        chair: 2,
-        table: 1,
-        brick: 32,
-        loot: 2,
-      });
-      // Sample build blocks for fortifying
-      const sampleKeys = Object.keys(ITEMS).filter((k) => ITEMS[k].catalog && ITEMS[k].place && ITEMS[k].category === "walls");
-      for (let i = 0; i < Math.min(40, sampleKeys.length); i += 3) {
-        const k = sampleKeys[i];
-        player.inventory[k] = (player.inventory[k] || 0) + (mode.infiniteItems ? 64 : 12);
-      }
-      player.toolBar = ["pick_wood", "axe", "pistol", "compass", "workbench_oak", null, null, null, null, null];
-      player.blockBar = [
-        "timber_support_oak",
-        "mine_ladder_oak",
-        "tent_canvas",
-        "firepit_granite",
-        "generator_steel",
-        "railing_oak",
-        "brick",
-        "lantern",
-        "door",
-        "loot",
-      ].map((k) => (k && ITEMS[k] ? k : null));
       if (mode.infiniteItems) {
-        player.toolBar = ["pick_bloodstone", "axe_bloodstone", "rifle", "laser_rifle", "compass", "grenade", null, null, null, null].map(
-          (k) => (k && ITEMS[k] ? k : null)
-        );
         for (const k of Object.keys(ITEMS)) {
           if (ITEMS[k].place || ITEMS[k].tool) player.inventory[k] = ITEMS[k].stack || 64;
         }
+        player.toolBar = ["pick_bloodstone", "axe_bloodstone", "rifle", "laser_rifle", "compass", "grenade", null, null, null, null].map(
+          (k) => (k && ITEMS[k] ? k : null)
+        );
+        player.blockBar = [
+          "timber_support_oak",
+          "mine_ladder_oak",
+          "tent_canvas",
+          "firepit_granite",
+          "generator_steel",
+          "railing_oak",
+          "brick",
+          "lantern",
+          "door",
+          "loot",
+        ].map((k) => (k && ITEMS[k] ? k : null));
         player.clips = { pistol: 99, shotgun: 99, rifle: 99, smg: 99, lmg: 99, bolt_rifle: 99, laser_rifle: 99 };
       } else {
+        // Lv1 pack — 8/10 bag slots free room for early loot; levels expand storage
+        Object.assign(player.inventory, {
+          dirt: 8,
+          wood: 8,
+          plank: 8,
+          stone: 8,
+          brick: 8,
+          pick_wood: 1,
+          axe: 1,
+          pistol: 1,
+          ammo: mode.forceDragon ? 48 : 32,
+        });
+        player.toolBar = ["pick_wood", "axe", "pistol", "compass", null, null, null, null, null, null];
+        player.blockBar = ["brick", "dirt", "stone", "wood", "plank", null, null, null, null, null];
         player.clips = { pistol: 12, shotgun: 0, rifle: 0, smg: 0, lmg: 0, bolt_rifle: 0, laser_rifle: 0 };
       }
       console.info(
         `[MYTHRA] mode=${mode.id} · catalog: ${CATALOG_STATS.blocks} blocks · ${CATALOG_STATS.shapes || "?"} shapes · ${CATALOG_STATS.materials} materials · biomes + projects`
       );
       projects.load([]);
-      // Sample bunker + camp kit so the new systems are immediately placeable
-      for (const k of [
-        "timber_support_oak",
-        "mine_ladder_oak",
-        "air_duct_steel",
-        "rail_track_iron",
-        "firepit_granite",
-        "tent_canvas",
-        "workbench_oak",
-        "generator_steel",
-        "railing_oak",
-        "fern",
-      ]) {
-        if (ITEMS[k]) player.inventory[k] = (player.inventory[k] || 0) + 8;
-      }
       player.activeRow = "tools";
       player.selected = 0;
       player.energy = 100;
       player.nightsSurvived = 0;
       player.blocksMined = 0;
-      player.level = 1;
-      player.xp = 0;
-      player._exploreBands = new Set();
-      player._pendingLevelUps = 0;
-      player._applyLevelStats?.();
       zombies.clear();
       dayTime = 0.28;
       playBtn.disabled = false;
@@ -387,7 +372,7 @@ window.addEventListener("mouseup", (e) => {
 });
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 window.addEventListener("wheel", (e) => {
-  if (!playing) return;
+  if (!playing || ui.panelOpen) return;
   player.selected = (player.selected + (e.deltaY > 0 ? 1 : -1) + 10) % 10;
 });
 
@@ -407,36 +392,61 @@ function joyReset() {
   knobEl.style.transform = "translate(0,0)";
 }
 
+const ptrOpts = { passive: false };
 joyEl.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  markInput();
   joy.active = true;
   joy.id = e.pointerId;
   const rect = joyEl.getBoundingClientRect();
   joy.ox = rect.left + rect.width / 2;
   joy.oy = rect.top + rect.height / 2;
-  joyEl.setPointerCapture(e.pointerId);
-});
+  // Snap stick to finger immediately (less “dead” first frame on iOS)
+  let dx0 = e.clientX - joy.ox;
+  let dy0 = e.clientY - joy.oy;
+  const max0 = 48;
+  const len0 = Math.hypot(dx0, dy0) || 1;
+  if (len0 > max0) {
+    dx0 = (dx0 / len0) * max0;
+    dy0 = (dy0 / len0) * max0;
+  }
+  joy.dx = dx0 / max0;
+  joy.dy = dy0 / max0;
+  knobEl.style.transform = `translate(${dx0}px,${dy0}px)`;
+  try {
+    joyEl.setPointerCapture(e.pointerId);
+  } catch {
+    /* older WebKit */
+  }
+}, ptrOpts);
 joyEl.addEventListener("pointermove", (e) => {
   if (!joy.active || e.pointerId !== joy.id) return;
+  e.preventDefault();
+  markInput();
   let dx = e.clientX - joy.ox;
   let dy = e.clientY - joy.oy;
-  const max = 42;
+  const max = 48;
   const len = Math.hypot(dx, dy) || 1;
   if (len > max) {
     dx = (dx / len) * max;
     dy = (dy / len) * max;
   }
+  // Screen up is negative dy → forward (move.z+). Right → strafe right (move.x+).
   joy.dx = dx / max;
   joy.dy = dy / max;
   knobEl.style.transform = `translate(${dx}px,${dy}px)`;
-});
+}, ptrOpts);
 joyEl.addEventListener("pointerup", joyReset);
 joyEl.addEventListener("pointercancel", joyReset);
+joyEl.addEventListener("lostpointercapture", joyReset);
 
 btnMine.addEventListener("pointerdown", (e) => {
   e.preventDefault();
+  markInput();
   player.wantMine = true;
   player.wantFire = true;
-});
+}, ptrOpts);
 btnMine.addEventListener("pointerup", () => {
   player.wantMine = false;
   player.wantFire = false;
@@ -447,43 +457,72 @@ btnMine.addEventListener("pointercancel", () => {
 });
 btnPlace.addEventListener("pointerdown", (e) => {
   e.preventDefault();
+  markInput();
   player.wantPlace = true;
-});
+}, ptrOpts);
 btnJump.addEventListener("pointerdown", (e) => {
   e.preventDefault();
+  markInput();
   player.wantJump = true;
-});
+}, ptrOpts);
 btnUse?.addEventListener("pointerdown", (e) => {
   e.preventDefault();
+  markInput();
   if (playing && !ui.panelOpen && !player.dead) ui.handleInteract();
-});
+}, ptrOpts);
 
-// Look: right-side drag on canvas / touch layer
+// Look: right-side drag — capture + preventDefault so iOS doesn't delay / gesture-steal
 function onLookStart(e) {
   if (!playing || ui.panelOpen) return;
-  if (e.target.closest?.("#joystick, #action-pad, #hotbar, #menu-rail, .sheet")) return;
+  if (e.target.closest?.("#joystick, #action-pad, #hotbar, #menu-rail, .sheet, .xp-footer")) return;
   // left half reserved for joystick on touch
   if (e.pointerType === "touch" && e.clientX < window.innerWidth * 0.42) return;
+  e.preventDefault();
+  markInput();
   lookState.active = true;
   lookState.id = e.pointerId;
+  lookState.touch = e.pointerType === "touch" || isCoarsePointer;
   lookState.x = e.clientX;
   lookState.y = e.clientY;
+  try {
+    (canvas || document.documentElement).setPointerCapture?.(e.pointerId);
+  } catch {
+    /* ignore */
+  }
 }
 function onLookMove(e) {
   if (!lookState.active || e.pointerId !== lookState.id) return;
+  e.preventDefault();
+  markInput();
   const dx = e.clientX - lookState.x;
   const dy = e.clientY - lookState.y;
   lookState.x = e.clientX;
   lookState.y = e.clientY;
-  player.lookDelta(dx, dy);
+  if (dx === 0 && dy === 0) return;
+  // Same axes as desktop pointer-lock: right/down positive → look right/down
+  player.lookDelta(dx, dy, lookState.touch);
 }
 function onLookEnd(e) {
-  if (e.pointerId === lookState.id) lookState.active = false;
+  if (e.pointerId === lookState.id) {
+    lookState.active = false;
+    lookState.id = null;
+  }
 }
-window.addEventListener("pointerdown", onLookStart);
-window.addEventListener("pointermove", onLookMove);
+window.addEventListener("pointerdown", onLookStart, ptrOpts);
+window.addEventListener("pointermove", onLookMove, ptrOpts);
 window.addEventListener("pointerup", onLookEnd);
 window.addEventListener("pointercancel", onLookEnd);
+
+// Extra iOS insurance: raw touches with preventDefault (passive:false)
+window.addEventListener(
+  "touchstart",
+  (e) => {
+    if (!playing || ui.panelOpen) return;
+    if (e.target.closest?.("#joystick, #action-pad, #hotbar, #menu-rail, .sheet")) return;
+    e.preventDefault();
+  },
+  { passive: false, capture: true }
+);
 
 let last = performance.now();
 function frame(now) {
@@ -491,7 +530,7 @@ function frame(now) {
   last = now;
 
   if (playing && !ui.panelOpen && !player.dead) {
-    // keyboard move
+    // keyboard / stick move — stick up (screen -y) → forward (+z wish via -joy.dy)
     let mx = 0;
     let mz = 0;
     if (keys.has("KeyW") || keys.has("ArrowUp")) mz += 1;
@@ -504,6 +543,9 @@ function frame(now) {
     }
     player.move.x = mx;
     player.move.z = mz;
+
+    // Apply look orientation before heavy chunk work so aiming stays snappy on iOS
+    player.syncCamera();
 
     dayTime = (dayTime + dt / 180) % 1; // ~3 min full cycle
     const night = isNight();
@@ -534,8 +576,14 @@ function frame(now) {
       if (player.tryFire(monsters)) viewmodel.pulseFire();
     }
 
-    // Stream before physics so the stand ring exists for collision
-    world.updateChunks(player.pos.x, player.pos.z);
+    // While the player is actively aiming/strafing, keep only the stand ring in sync
+    // so chunk meshing doesn't stall look/move for a frame (feels like input lag on iPhones).
+    const inputBusy = lookState.active || joy.active || performance.now() - lastInputAt < 90;
+    if (inputBusy) {
+      world.ensureRadius(player.pos.x, player.pos.z, 1, true);
+    } else {
+      world.updateChunks(player.pos.x, player.pos.z, player.loadRadius?.() ?? 2);
+    }
     player.update(dt);
     player.updateGrenades(dt, monsters);
     atmosphere.update(dt, player, world);
@@ -563,10 +611,22 @@ function frame(now) {
       persist();
     }
   } else if (playing) {
+    // Menu open: keep HUD alive, skip world/AI/physics so craft UI stays smooth
     ui.update(dt);
   }
 
-  renderer.render(scene, camera);
+  // While menus are open, drop to half-rate presents — less GPU fight with DOM
+  if (playing && ui.panelOpen) {
+    if (!frame._menuSkip) {
+      frame._menuSkip = true;
+      renderer.render(scene, camera);
+    } else {
+      frame._menuSkip = false;
+    }
+  } else {
+    frame._menuSkip = false;
+    renderer.render(scene, camera);
+  }
   requestAnimationFrame(frame);
 }
 
