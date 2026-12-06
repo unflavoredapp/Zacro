@@ -33,21 +33,26 @@ public partial class World : TileMapLayer
 		{
 			for (int y = 0; y < height; y++)
 			{
-				var tileType = worldManager.Tiles[x, y];
-				Vector2I atlasCoords = tileType switch
-				{
-					TileType.Grass => new Vector2I(3, 0),
-					TileType.Water => new Vector2I(3, 1),
-					TileType.Wall => new Vector2I(2, 0),
-					TileType.Sand => new Vector2I(2, 1),
-					_ => new Vector2I(-1, -1)
-				};
-
-				if (atlasCoords.X != -1)
-				{
-					SetCell(new Vector2I(x, y), 0, atlasCoords);
-				}
+				SetCellFromType(new Vector2I(x, y), worldManager.Tiles[x, y]);
 			}
 		}
 	}
+
+	public void SetCellFromType(Vector2I cell, TileType tileType)
+	{
+		Vector2I atlasCoords = AtlasFor(tileType);
+		if (atlasCoords.X != -1)
+			SetCell(cell, 0, atlasCoords);
+		else
+			EraseCell(cell);
+	}
+
+	public static Vector2I AtlasFor(TileType tileType) => tileType switch
+	{
+		TileType.Grass => new Vector2I(3, 0),
+		TileType.Water => new Vector2I(3, 1),
+		TileType.Wall => new Vector2I(2, 0),
+		TileType.Sand => new Vector2I(2, 1),
+		_ => new Vector2I(-1, -1)
+	};
 }

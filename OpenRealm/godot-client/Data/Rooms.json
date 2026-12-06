@@ -2,9 +2,10 @@
   {
     "Id": "room_nexus",
     "Name": "Nexus",
-    "Width": 30,
-    "Height": 30,
-    "Style": "Nexus",
+    "Width": 32,
+    "Height": 32,
+    "Style": "Static",
+    "MapId": "map_nexus_plaza",
     "AllowedEnemies": [],
     "SpawnerCount": 0
   },

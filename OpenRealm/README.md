@@ -10,10 +10,24 @@ A **Godot 4** multiplayer bullet-hell client for Zacro, built by combining:
 | Path | Role |
 |------|------|
 | `godot-client/` | Godot 4 C# client (open in Godot 4.3+ with .NET enabled) |
+| `godot-client/scenes/MapEditor.tscn` | **Map editor** (paint tiles, spawns, portals, save) |
+| `godot-client/Data/Maps/` | Static map JSON authored by the editor |
 | `LastLight.Server/` | Authoritative game server (UDP `:5000`) |
 | `LastLight.Common/` | Shared packets + `GameData` + world generation |
 | `protocol/` | Optional OpenRealm WebSocket codec scaffold (GDScript) |
 | `scripts/import_openrealm_data.py` | Convert licensed OpenRealm JSON → client `Data/` |
+
+## Map editor
+
+Port of the OpenRealm web map editor’s map tools into Godot:
+
+1. Open `godot-client/project.godot`
+2. Main menu → **Map Editor** (or run `scenes/MapEditor.tscn`)
+3. Paint tiles (Grass / Water / Wall / Sand), place player spawns, enemy spawns, portals, spawners
+4. **Save** writes `Data/Maps/{id}.json`
+5. **Register as Room** adds a `Style: Static` entry to `Rooms.json` so the server loads it
+
+Sample static hub: `Data/Maps/map_nexus_plaza.json` (Nexus uses it by default).
 
 ## Quick start
 
