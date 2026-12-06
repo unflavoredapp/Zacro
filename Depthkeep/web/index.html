@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="description" content="Depthkeep — dig, build a keep, craft, and hold out against the night horde." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="assets/icon-180.png" />
+  <title>Depthkeep</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game"></canvas>
+
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="fps" id="fps">60</div>
+        <div class="bars">
+          <div class="bar health"><span class="icon">+</span><span id="hpText">100%</span><div class="segments" id="hpSeg"></div></div>
+          <div class="bar energy"><span class="icon bolt">⚡</span><span id="enText">100%</span><div class="segments" id="enSeg"></div></div>
+          <div class="meta" id="timeLabel">Day</div>
+        </div>
+        <div class="distance">
+          <div>Distance</div>
+          <div id="depthText">0-8 Max</div>
+          <div id="targetName"></div>
+        </div>
+      </div>
+
+      <div class="crosshair"><div class="dot"></div></div>
+
+      <div class="toast" id="toast"></div>
+
+      <div class="hotbar-wrap">
+        <div class="selected-label" id="selectedLabel">Bare Hands</div>
+        <div class="hotbar" id="hotbar"></div>
+        <div class="action-row">
+          <button type="button" id="btnMine" class="act mine">Mine</button>
+          <button type="button" id="btnPlace" class="act place">Place</button>
+          <button type="button" id="btnJump" class="act jump">Jump</button>
+          <button type="button" id="btnMenu" class="act menu">Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="touch" class="hidden">
+      <div id="stick" class="stick"><div class="knob" id="stickKnob"></div></div>
+      <div id="lookPad" class="look-pad"></div>
+    </div>
+
+    <div id="title" class="screen">
+      <div class="title-bg"></div>
+      <div class="title-card">
+        <h1>DEPTHKEEP</h1>
+        <p class="tagline">Mine the depths. Raise a keep. Survive the night horde.</p>
+        <button type="button" id="btnPlay" class="primary">Play</button>
+        <button type="button" id="btnContinue" class="secondary hidden">Continue</button>
+        <p class="disclaimer">An original dig-and-defend game. Not affiliated with DigitalDNA Games or CastleMiner.</p>
+      </div>
+    </div>
+
+    <div id="menu" class="screen hidden">
+      <div class="panel craft-panel">
+        <header>
+          <h2>Craft &amp; Pack</h2>
+          <button type="button" id="btnCloseMenu" class="icon-btn" aria-label="Close">✕</button>
+        </header>
+        <div class="craft-body">
+          <div class="craft-list" id="craftList"></div>
+          <div class="craft-detail" id="craftDetail"></div>
+          <div class="pack" id="packGrid"></div>
+        </div>
+        <footer class="wave-info">
+          <span id="waveText">Wave 0</span>
+          <span id="keepText">Keep HP —</span>
+          <button type="button" id="btnSave" class="secondary">Save</button>
+        </footer>
+      </div>
+    </div>
+
+    <div id="banner" class="banner hidden"></div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

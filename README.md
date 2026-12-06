@@ -1,75 +1,61 @@
-# Mythra
+# Depthkeep
 
-First-person voxel survival game for iOS — mine, craft, and explore a procedurally generated block world.
+An original **mobile dig-and-defend** game inspired by classic voxel survival (CastleMiner Z–style fantasy): mine a world, raise a keep, craft better tools, and hold out against the night horde.
 
-## Features
+This is **not** affiliated with DigitalDNA Games or CastleMiner.
 
-- Procedural voxel terrain (hills, deserts, caves ore, trees, loot blocks)
-- First-person touch controls (move stick + look pad)
-- Health / energy HUD, distance readout, lantern
-- Hotbar, crate ↔ inventory transfer, crafting (materials & structures)
-- Break / place blocks with resource drops
-
-## Project layout
-
-```
-Mythra/
-  project.yml          # XcodeGen spec
-  Mythra/
-    App/               # SwiftUI entry + title screen
-    Engine/            # Chunks, noise, meshing, world
-    Game/              # Game state + SceneKit view
-    UI/                # HUD, hotbar, inventory, crafting
-.github/workflows/ios.yml
-```
-
-## Local build (macOS)
+## Play (web / iPhone Safari)
 
 ```bash
-brew install xcodegen
-cd Mythra
-xcodegen generate
-open Mythra.xcodeproj
+cd Depthkeep/web
+npm start
 ```
 
-Or from the repo root:
+Open `http://127.0.0.1:8765` — on iPhone, use **Share → Add to Home Screen** for a full-screen app feel.
+
+### Controls
+
+| Input | Action |
+| --- | --- |
+| Left stick (touch) / WASD | Move |
+| Drag right side / mouse look | Look |
+| Hold Mine / LMB | Dig or melee |
+| Place / RMB | Place selected block |
+| Jump / Space | Jump |
+| Hotbar taps / 1–6 | Select item |
+| Menu / E | Craft & pack |
+
+## iOS native shell
+
+`Depthkeep/ios/Depthkeep` is a thin SwiftUI + `WKWebView` host that loads the bundled `web/` game. Open `Depthkeep.xcodeproj` in Xcode on a Mac, pick your team, and Run on a device/simulator — or archive an IPA.
 
 ```bash
 ./scripts/generate-xcode.sh
+open Depthkeep/ios/Depthkeep/Depthkeep.xcodeproj
 ```
 
-Build & run on an iPhone / iPad simulator from Xcode (iOS 16+).
+Portrait-only, requires iOS 16+.
 
-## GitHub Actions
+## Save data
 
-Workflow: [`.github/workflows/ios.yml`](.github/workflows/ios.yml)
+Progress auto-saves in `localStorage` (web) / WebView storage (iOS) on this device.
 
-| Trigger | Job |
-|---------|-----|
-| Push / PR | Generate Xcode project with XcodeGen → `xcodebuild` for **iOS Simulator** → upload `.app` artifact |
-| Manual / tag | Optional Release archive / IPA stub (`APPLE_DEVELOPMENT_TEAM` secret enables signing) |
+## GitHub Actions → IPA
 
-Artifacts:
+Every push/PR runs `.github/workflows/ios.yml` on `macos-14` and uploads a **`Depthkeep-IPA`** artifact containing `Depthkeep.ipa`.
 
-- `Mythra-Simulator-Build` — Debug simulator `.app`
-- `Mythra-Archive` — archive/IPA when the archive job runs
+| Mode | When | Result |
+| --- | --- | --- |
+| Signed ad-hoc | Secrets below are set | Installable IPA via `xcodebuild -exportArchive` |
+| Unsigned payload | No signing secrets | `Payload/*.app` zipped as `.ipa` (resign locally / with your cert before device install) |
 
 ### Optional signing secrets
 
 | Secret | Purpose |
-|--------|---------|
-| `APPLE_DEVELOPMENT_TEAM` | Apple Developer Team ID for Automatic signing on archive |
+| --- | --- |
+| `APPLE_CERTIFICATE_BASE64` | Base64-encoded `.p12` distribution/dev cert |
+| `APPLE_CERTIFICATE_PASSWORD` | Password for the `.p12` |
+| `APPLE_PROVISIONING_PROFILE_BASE64` | Base64-encoded `.mobileprovision` |
+| `APPLE_DEVELOPMENT_TEAM` | Apple Developer Team ID |
 
-Without secrets, CI still produces an unsigned simulator build on every push.
-
-## Controls
-
-| Control | Action |
-|---------|--------|
-| Left stick | Move |
-| Right pad | Look |
-| Break | Mine targeted block |
-| Place | Place selected hotbar block |
-| Bag | Crate / inventory |
-| Craft | Crafting bench |
-| Lantern | Toggle omni light |
+Download the IPA from the workflow run’s **Artifacts** section.

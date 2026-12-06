@@ -1,0 +1,13 @@
+{
+  "name": "depthkeep",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Depthkeep — mobile dig-and-defend voxel survival",
+  "scripts": {
+    "start": "node server.js",
+    "serve": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

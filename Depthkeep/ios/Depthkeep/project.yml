@@ -1,0 +1,42 @@
+name: Depthkeep
+options:
+  bundleIdPrefix: com.depthkeep
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Depthkeep:
+    type: application
+    platform: iOS
+    sources:
+      - path: Depthkeep
+        excludes:
+          - "**/.DS_Store"
+          - "Resources/web/**"
+      - path: Depthkeep/Resources/web
+        type: folder
+        buildPhase: resources
+        optional: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.depthkeep.game
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_FILE: Depthkeep/Info.plist
+        TARGETED_DEVICE_FAMILY: "1,2"
+schemes:
+  Depthkeep:
+    build:
+      targets:
+        Depthkeep: all
+    run:
+      config: Debug
+    archive:
+      config: Release
