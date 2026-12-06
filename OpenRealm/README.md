@@ -83,10 +83,21 @@ Or:
 
 ```bash
 export GODOT=/path/to/Godot
-./OpenRealm/scripts/export-ios.sh
+APPLE_TEAM_ID=XXXXXXXX ./OpenRealm/scripts/export-ios.sh          # signed .ipa
+# or without signing:
+./OpenRealm/scripts/export-ios.sh --xcode                         # Xcode project
 ```
 
-CI workflow `OpenRealm iOS` attempts a headless export on macOS (artifact when signing is configured).
+### CI vs IPA
+
+The **`OpenRealm`** workflow (`Build server + Godot client`) only runs `dotnet build` — it never makes an IPA.
+
+The **`OpenRealm iOS`** workflow (macOS) exports and uploads an artifact:
+
+| Repo secret `APPLE_TEAM_ID` | Artifact |
+|-----------------------------|----------|
+| set (+ signing available)   | `OpenRealm.ipa` |
+| missing                     | `OpenRealm-ios-xcode.zip` (open in Xcode → set Team → Archive) |
 
 Touch: left stick move · right stick aim/fire · **ENTER** near portals.
 

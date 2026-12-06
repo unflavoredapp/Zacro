@@ -1,12 +1,24 @@
 name: OpenRealm iOS
 
+# Separate from "OpenRealm" (dotnet build only). This job exports an iOS
+# artifact on macOS. A signed .ipa needs APPLE_TEAM_ID (+ certs). Without
+# signing we still upload the Godot-exported Xcode project as a zip.
+
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "OpenRealm/godot-client/**"
+      - "OpenRealm/LastLight.Common/**"
+      - "OpenRealm/scripts/export-ios.sh"
+      - ".github/workflows/openrealm-ios.yml"
   pull_request:
     branches: [main]
     paths:
       - "OpenRealm/godot-client/**"
       - "OpenRealm/LastLight.Common/**"
+      - "OpenRealm/scripts/export-ios.sh"
       - ".github/workflows/openrealm-ios.yml"
 
 env:
@@ -31,7 +43,7 @@ jobs:
           path: |
             ~/godot
             ~/Library/Application Support/Godot/export_templates
-          key: godot-dotnet-${{ env.GODOT_VERSION }}-macos
+          key: godot-dotnet-${{ env.GODOT_VERSION }}-macos-v2
 
       - name: Download Godot 4.3 .NET + iOS templates
         if: steps.cache-godot.outputs.cache-hit != 'true'
@@ -42,14 +54,9 @@ jobs:
           curl -fsSL -o godot.zip \
             "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_mono_macos.universal.zip"
           unzip -qo godot.zip -d "$HOME/godot"
-          # Locate binary
-          GODOT_APP="$(find "$HOME/godot" -name 'Godot*.app' -maxdepth 3 | head -1)"
-          echo "Godot app: $GODOT_APP"
           curl -fsSL -o templates.tpz \
             "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_mono_export_templates.tpz"
-          # tpz is a zip of templates
           mkdir -p /tmp/templates && unzip -qo templates.tpz -d /tmp/templates
-          # Expected folder name: 4.3.stable.mono
           TEMPLATE_DIR="$HOME/Library/Application Support/Godot/export_templates/4.3.stable.mono"
           mkdir -p "$TEMPLATE_DIR"
           if [[ -d /tmp/templates/templates ]]; then
@@ -59,39 +66,128 @@ jobs:
           fi
           ls -la "$TEMPLATE_DIR" | head
 
+      - name: Resolve Godot binary
+        id: godot
+        run: |
+          set -euo pipefail
+          GODOT_BIN="$(find "$HOME/godot" -type f -path '*/Contents/MacOS/Godot*' | head -1)"
+          if [[ -z "${GODOT_BIN}" ]]; then
+            GODOT_BIN="$(find "$HOME/godot" -type f -name 'Godot*' | head -1)"
+          fi
+          chmod +x "$GODOT_BIN" || true
+          echo "bin=$GODOT_BIN" >> "$GITHUB_OUTPUT"
+          echo "Using $GODOT_BIN"
+
+      - name: Inject Apple Team ID (optional secret)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          PRESET="OpenRealm/godot-client/export_presets.cfg"
+          if [[ -n "${APPLE_TEAM_ID:-}" ]]; then
+            python3 - <<'PY'
+          import os, pathlib, re
+          path = pathlib.Path("OpenRealm/godot-client/export_presets.cfg")
+          text = path.read_text()
+          team = os.environ["APPLE_TEAM_ID"]
+          text, n = re.subn(
+              r'application/app_store_team_id="[^"]*"',
+              f'application/app_store_team_id="{team}"',
+              text,
+              count=1,
+          )
+          if n != 1:
+              raise SystemExit("failed to inject app_store_team_id")
+          path.write_text(text)
+          print("Injected APPLE_TEAM_ID into export_presets.cfg")
+          PY
+          else
+            echo "::notice::No APPLE_TEAM_ID secret — will export Xcode project (not a signed IPA)."
+          fi
+
       - name: Build C# assemblies
         run: |
           dotnet build OpenRealm/godot-client/LastLight.GodotClient.csproj -c Release
 
-      - name: Export iOS (unsigned / project)
+      - name: Export iOS
         id: export
-        continue-on-error: true
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          GODOT_BIN: ${{ steps.godot.outputs.bin }}
         run: |
           set -euo pipefail
-          GODOT_BIN="$(find "$HOME/godot" -type f -path '*/Contents/MacOS/Godot*' | head -1)"
-          if [[ -z "$GODOT_BIN" ]]; then
-            GODOT_BIN="$(find "$HOME/godot" -type f -name 'Godot*' | head -1)"
-          fi
-          echo "Using $GODOT_BIN"
-          chmod +x "$GODOT_BIN" || true
           mkdir -p OpenRealm/build/ios
-          # Prefer Xcode project export if IPA signing isn't configured
           "$GODOT_BIN" --headless --path OpenRealm/godot-client --import || true
-          "$GODOT_BIN" --headless --path OpenRealm/godot-client \
-            --export-release "iOS" "$PWD/OpenRealm/build/ios/OpenRealm.ipa"
 
-      - name: Upload IPA artifact
-        if: steps.export.outcome == 'success'
+          if [[ -n "${APPLE_TEAM_ID:-}" ]]; then
+            echo "Exporting signed IPA…"
+            "$GODOT_BIN" --headless --path OpenRealm/godot-client \
+              --export-release "iOS" "$PWD/OpenRealm/build/ios/OpenRealm.ipa"
+            echo "mode=ipa" >> "$GITHUB_OUTPUT"
+          else
+            echo "Exporting Xcode project (unsigned)…"
+            # Path without .ipa → Godot writes an Xcode project folder
+            "$GODOT_BIN" --headless --path OpenRealm/godot-client \
+              --export-release "iOS" "$PWD/OpenRealm/build/ios/OpenRealm"
+            echo "mode=xcode" >> "$GITHUB_OUTPUT"
+          fi
+          find OpenRealm/build/ios -maxdepth 3 -type f | head -50
+
+      - name: Package artifact
+        id: package
+        if: always() && steps.export.outcome == 'success'
+        run: |
+          set -euo pipefail
+          mkdir -p OpenRealm/build/artifacts
+          if [[ -f OpenRealm/build/ios/OpenRealm.ipa ]]; then
+            cp OpenRealm/build/ios/OpenRealm.ipa OpenRealm/build/artifacts/
+            echo "artifact=OpenRealm.ipa" >> "$GITHUB_OUTPUT"
+            echo "Packed OpenRealm.ipa"
+          elif [[ -d OpenRealm/build/ios/OpenRealm ]]; then
+            (
+              cd OpenRealm/build/ios
+              zip -qry ../artifacts/OpenRealm-ios-xcode.zip OpenRealm
+            )
+            echo "artifact=OpenRealm-ios-xcode.zip" >> "$GITHUB_OUTPUT"
+            echo "Packed OpenRealm-ios-xcode.zip (open in Xcode, set Team, Archive → IPA)"
+          else
+            # Catch any other export layout Godot produced
+            (
+              cd OpenRealm/build
+              zip -qry artifacts/OpenRealm-ios-export.zip ios
+            )
+            echo "artifact=OpenRealm-ios-export.zip" >> "$GITHUB_OUTPUT"
+          fi
+          ls -lah OpenRealm/build/artifacts/
+
+      - name: Upload iOS artifact
+        if: always() && steps.package.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: openrealm-ios
-          path: OpenRealm/build/ios/**
-          if-no-files-found: warn
+          path: OpenRealm/build/artifacts/*
+          if-no-files-found: error
+          retention-days: 14
 
-      - name: Note on export failure
-        if: steps.export.outcome != 'success'
+      - name: Summarize
+        if: always()
+        env:
+          EXPORT_OUTCOME: ${{ steps.export.outcome }}
+          EXPORT_MODE: ${{ steps.export.outputs.mode }}
+          ARTIFACT_NAME: ${{ steps.package.outputs.artifact }}
         run: |
-          echo "::warning::Godot iOS export needs Apple team ID / signing in export_presets.cfg for a full IPA."
-          echo "Mobile touch controls and export preset are still in-tree; export locally with Godot .NET + Xcode."
-          # Don't fail the PR solely on unsigned CI export — C# build above is required.
-          exit 0
+          {
+            echo "## OpenRealm iOS export"
+            echo ""
+            if [[ "$EXPORT_OUTCOME" == "success" ]]; then
+              echo "- Export: **success** (\`${EXPORT_MODE}\`)"
+              echo "- Artifact: **\`${ARTIFACT_NAME}\`** — download under this run’s **Artifacts**"
+              if [[ "$EXPORT_MODE" != "ipa" ]]; then
+                echo "- No Apple signing configured → Xcode project zip, not a device-installable IPA."
+                echo "- Add repo secret \`APPLE_TEAM_ID\` (and signing certs) for a signed \`.ipa\`."
+              fi
+            else
+              echo "- Export: **failed** — check the Export iOS step log."
+              echo "- The \`OpenRealm\` workflow only runs \`dotnet build\`; it never produces an IPA."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
