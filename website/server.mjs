@@ -8,13 +8,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8765);
 const FILE_DOMAIN = (process.env.FILE_DOMAIN || "unlicense.cc").toLowerCase();
 const USER = "unflavoredapp";
-const ID_LEN = 10;
+// 4 hex chars (0-9a-f) — short, auditable, collision-retried on insert
+const ID_LEN = 4;
 
 const app = express();
 app.disable("x-powered-by");
 
 function randomHexId() {
-  return crypto.randomBytes(Math.ceil(ID_LEN / 2)).toString("hex").slice(0, ID_LEN);
+  return crypto.randomBytes(2).toString("hex").slice(0, ID_LEN);
 }
 
 /** DNS-safe filename slug from basename (max ~40 chars). */
@@ -40,16 +41,16 @@ function parseFileHost(hostHeader = "") {
   const host = String(hostHeader).split(":")[0].toLowerCase();
   const domain = FILE_DOMAIN.replace(/\./g, "\\.");
 
-  // slug-hex.domain
-  let m = host.match(new RegExp(`^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)-([0-9a-f]{6,16})\\.${domain}$`));
+  // slug-xxxx.domain  (xxxx = 4 hex)
+  let m = host.match(new RegExp(`^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)-([0-9a-f]{4})\\.${domain}$`));
   if (m) return { slug: m[1], id: m[2] };
 
-  // slug.hex.domain
-  m = host.match(new RegExp(`^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\\.([0-9a-f]{6,16})\\.${domain}$`));
+  // slug.xxxx.domain
+  m = host.match(new RegExp(`^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\\.([0-9a-f]{4})\\.${domain}$`));
   if (m) return { slug: m[1], id: m[2] };
 
-  // local: slug-hex.localhost
-  m = host.match(/^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)-([0-9a-f]{6,16})\.localhost$/);
+  // local: slug-xxxx.localhost
+  m = host.match(/^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)-([0-9a-f]{4})\.localhost$/);
   if (m) return { slug: m[1], id: m[2] };
 
   return null;
@@ -213,7 +214,12 @@ app.use(async (req, res, next) => {
 });
 
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, domain: FILE_DOMAIN, pattern: `{filename}-{hex}.${FILE_DOMAIN}` });
+  res.json({
+    ok: true,
+    domain: FILE_DOMAIN,
+    pattern: `{filename}-{xxxx}.${FILE_DOMAIN}`,
+    idFormat: "4 hex chars [0-9a-f]",
+  });
 });
 
 app.get("/api/file-id", async (req, res, next) => {
@@ -289,5 +295,5 @@ app.use((err, _req, res, _next) => {
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Forge on http://127.0.0.1:${PORT}`);
-  console.log(`Hosts: {filename}-{hex}.${FILE_DOMAIN}  →  set DNS *.${FILE_DOMAIN}`);
+  console.log(`Hosts: {filename}-{xxxx}.${FILE_DOMAIN}  (4 hex) → DNS *.${FILE_DOMAIN}`);
 });
