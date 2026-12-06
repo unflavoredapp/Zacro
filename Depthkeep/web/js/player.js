@@ -23,13 +23,12 @@ export class Player {
     this.gameMode = "survival";
     this.flying = false;
     this.inventory = emptyInventory();
-    // Lean starter pack — exactly fills Lv1 inventory (10 stacks); levels unlock more slots
+    // Lean starter pack — 8/10 Lv1 bag slots so early loot still fits
     Object.assign(this.inventory, {
       dirt: 8,
       wood: 8,
       plank: 8,
       stone: 8,
-      iron: 4,
       brick: 8,
       pick_wood: 1,
       axe: 1,
@@ -38,7 +37,7 @@ export class Player {
     });
     // CMZ-style dual rows: tools/weapons + building blocks — basic start, craft up
     this.toolBar = ["pick_wood", "axe", "pistol", "compass", null, null, null, null, null, null];
-    this.blockBar = ["brick", "dirt", "stone", "wood", "plank", "iron", null, null, null, null];
+    this.blockBar = ["brick", "dirt", "stone", "wood", "plank", null, null, null, null, null];
     this.activeRow = "tools"; // tools | blocks
     this.selected = 0;
     /** Keep storage crate — size follows level (starts small) */

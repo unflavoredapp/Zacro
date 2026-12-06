@@ -199,13 +199,12 @@ function startNew() {
         ].map((k) => (k && ITEMS[k] ? k : null));
         player.clips = { pistol: 99, shotgun: 99, rifle: 99, smg: 99, lmg: 99, bolt_rifle: 99, laser_rifle: 99 };
       } else {
-        // Lv1 pack — fills starter storage; craft/mine to grow
+        // Lv1 pack — 8/10 bag slots free room for early loot; levels expand storage
         Object.assign(player.inventory, {
           dirt: 8,
           wood: 8,
           plank: 8,
           stone: 8,
-          iron: 4,
           brick: 8,
           pick_wood: 1,
           axe: 1,
@@ -213,7 +212,7 @@ function startNew() {
           ammo: mode.forceDragon ? 48 : 32,
         });
         player.toolBar = ["pick_wood", "axe", "pistol", "compass", null, null, null, null, null, null];
-        player.blockBar = ["brick", "dirt", "stone", "wood", "plank", "iron", null, null, null, null];
+        player.blockBar = ["brick", "dirt", "stone", "wood", "plank", null, null, null, null, null];
         player.clips = { pistol: 12, shotgun: 0, rifle: 0, smg: 0, lmg: 0, bolt_rifle: 0, laser_rifle: 0 };
       }
       console.info(

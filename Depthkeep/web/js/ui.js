@@ -259,19 +259,15 @@ export class UI {
     p._syncStorageCapacity?.();
     if (!p.crate) p.crate = Array(this._crateCap()).fill(null);
     if (p.crate.some((c) => c)) return;
-    // Small starter stash — only fills unlocked crate slots
+    // Small starter stash — leave half the Lv1 crate empty for stashing
     const seed = [
       { key: "wood", count: 16 },
       { key: "stone", count: 16 },
-      { key: "plank", count: 8 },
       { key: "stick", count: 8 },
       { key: "coal", count: 4 },
-      { key: "lantern", count: 1 },
-      { key: "workbench_oak", count: 1 },
-      { key: "ammo", count: 24 },
     ];
     const cap = this._crateCap();
-    seed.slice(0, cap).forEach((s, i) => {
+    seed.slice(0, Math.min(seed.length, Math.max(1, Math.floor(cap / 2)))).forEach((s, i) => {
       p.crate[i] = { key: s.key, count: s.count };
     });
   }
@@ -362,8 +358,8 @@ export class UI {
       const crate = p.crateSlotCapacity?.() ?? 0;
       this.toast(
         ups > 1
-          ? `Level up ×${ups} → ${p.level} · bag ${inv} · crate ${crate}`
-          : `Level up → ${p.level} · storage ${inv}/${crate}`
+          ? `Level up ×${ups} → Lv ${p.level} · bag ${inv} · crate ${crate}`
+          : `Level up → Lv ${p.level} · bag ${inv} · crate ${crate}`
       );
       if (this.panelOpen) {
         if (this.mode === "craft") this.renderCraft();
