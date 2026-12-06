@@ -3,15 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>unflavoredapp — personal forge</title>
+    <title>unflavoredapp — file repository</title>
     <meta
       name="description"
-      content="Personal site for unflavoredapp — games, signing tools, and experiments from the forge."
+      content="Browse unflavoredapp public repositories as a folder hierarchy."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Syne:wght@600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Syne:wght@700;800&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./styles.css" />
@@ -21,132 +21,70 @@
     <div class="noise" aria-hidden="true"></div>
 
     <header class="topbar">
-      <a class="topbar__mark" href="#top">unflavoredapp</a>
-      <nav class="topbar__nav" aria-label="Primary">
-        <a href="#forge">Forge</a>
-        <a href="#repos">Repos</a>
+      <div class="topbar__brand">
+        <img class="topbar__avatar" src="./assets/avatar.png" alt="" width="36" height="36" />
+        <div>
+          <p class="topbar__kicker">File repository</p>
+          <h1 class="topbar__title">unflavored<span>app</span></h1>
+        </div>
+      </div>
+      <div class="topbar__meta">
+        <span id="status-line">Loading…</span>
         <a
-          class="topbar__external"
           href="https://github.com/unflavoredapp"
           target="_blank"
           rel="noopener noreferrer"
           >GitHub ↗</a
         >
-      </nav>
+      </div>
     </header>
 
-    <main id="top">
-      <section class="hero" aria-labelledby="brand">
-        <div class="hero__field" aria-hidden="true">
-          <canvas id="constellation" width="1200" height="800"></canvas>
-        </div>
-        <div class="hero__content">
-          <p class="hero__kicker">Personal forge · GitHub profile site</p>
-          <h1 id="brand" class="hero__brand">
-            <span class="hero__brand-glow">unflavored</span>
-            <span class="hero__brand-accent">app</span>
-          </h1>
-          <p class="hero__lede">
-            Games, signing tools, and sharp little experiments — published from the public repos.
-          </p>
-          <div class="hero__actions">
-            <a class="btn btn--primary" href="#forge">See the forge</a>
-            <a
-              class="btn btn--ghost"
-              href="https://github.com/unflavoredapp"
-              target="_blank"
-              rel="noopener noreferrer"
-              >Open GitHub</a
-            >
-          </div>
-        </div>
-        <aside class="hero__profile" aria-label="Profile summary">
-          <img
-            class="hero__avatar"
-            src="./assets/avatar.png"
-            alt="Avatar for unflavoredapp"
-            width="96"
-            height="96"
-          />
-          <dl class="hero__stats">
-            <div>
-              <dt>Repos</dt>
-              <dd id="stat-repos">18</dd>
-            </div>
-            <div>
-              <dt>Followers</dt>
-              <dd id="stat-followers">2</dd>
-            </div>
-            <div>
-              <dt>Joined</dt>
-              <dd>2025</dd>
-            </div>
-          </dl>
-        </aside>
-      </section>
-
-      <section class="forge" id="forge" aria-labelledby="forge-title">
-        <div class="section-head">
-          <p class="eyebrow">Featured build</p>
-          <h2 id="forge-title">OpenRealm</h2>
-          <p class="section-copy">
-            RotMG-style bullet hell — Godot 4 client, authoritative .NET server, twin-stick iOS controls.
-          </p>
-        </div>
-        <div class="forge__stage">
-          <div class="forge__visual" aria-hidden="true">
-            <div class="forge__orbit forge__orbit--a"></div>
-            <div class="forge__orbit forge__orbit--b"></div>
-            <div class="forge__core">
-              <span>OR</span>
-            </div>
-          </div>
-          <div class="forge__detail">
-            <ul class="forge__meta">
-              <li><span>Stack</span> Godot 4 · C# · UDP</li>
-              <li><span>Repo</span> unflavoredapp/Zacro</li>
-              <li><span>Platforms</span> Desktop · iOS</li>
-            </ul>
-            <a
-              class="btn btn--primary"
-              href="https://github.com/unflavoredapp/Zacro"
-              target="_blank"
-              rel="noopener noreferrer"
-              >Open Zacro on GitHub</a
-            >
-          </div>
-        </div>
-      </section>
-
-      <section class="repos" id="repos" aria-labelledby="repos-title">
-        <div class="section-head">
-          <p class="eyebrow">Public inventory</p>
-          <h2 id="repos-title">Repositories</h2>
-          <p class="section-copy">
-            Live from the GitHub API when available — otherwise a local snapshot of public repos.
-          </p>
-        </div>
-        <div class="repos__toolbar">
+    <main class="shell">
+      <aside class="pane pane--repos" aria-label="Repositories">
+        <div class="pane__head">
+          <h2>Roots</h2>
           <label class="sr-only" for="repo-filter">Filter repositories</label>
-          <input
-            id="repo-filter"
-            type="search"
-            placeholder="Filter by name or language…"
-            autocomplete="off"
-          />
-          <p class="repos__status" id="repos-status" aria-live="polite">Loading repositories…</p>
+          <input id="repo-filter" type="search" placeholder="Filter…" autocomplete="off" />
         </div>
-        <div class="repo-list" id="repo-list" role="list"></div>
+        <nav class="repo-nav" id="repo-nav" aria-label="Repository list"></nav>
+      </aside>
+
+      <section class="pane pane--tree" aria-label="Folder hierarchy">
+        <div class="pane__head pane__head--split">
+          <div>
+            <h2 id="tree-title">Select a repository</h2>
+            <p class="crumb" id="crumb" aria-live="polite"></p>
+          </div>
+          <div class="pane__actions">
+            <button type="button" class="btn btn--ghost" id="expand-all" disabled>Expand</button>
+            <button type="button" class="btn btn--ghost" id="collapse-all" disabled>Collapse</button>
+            <a class="btn btn--primary" id="open-github" href="#" hidden target="_blank" rel="noopener noreferrer"
+              >Open on GitHub</a
+            >
+          </div>
+        </div>
+        <div class="tree-wrap">
+          <div class="tree" id="tree" role="tree" aria-label="Files and folders"></div>
+          <p class="tree-empty" id="tree-empty">Pick a root on the left to open its folder hierarchy.</p>
+        </div>
+      </section>
+
+      <section class="pane pane--preview" aria-label="File preview">
+        <div class="pane__head">
+          <h2 id="preview-title">Preview</h2>
+          <p class="preview-path" id="preview-path">No file selected</p>
+        </div>
+        <pre class="preview-body" id="preview-body"><code>Select a file in the tree.</code></pre>
       </section>
     </main>
 
     <footer class="footer">
       <p>
-        Built as a personal site for
+        Public files from
         <a href="https://github.com/unflavoredapp" target="_blank" rel="noopener noreferrer"
           >@unflavoredapp</a
         >
-        — not affiliated with GitHub, Inc.
+        · folder hierarchy view · not affiliated with GitHub, Inc.
       </p>
     </footer>
 
