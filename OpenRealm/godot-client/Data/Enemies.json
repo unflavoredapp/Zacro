@@ -1,0 +1,66 @@
+[
+  {
+    "Id": "enemy_goblin",
+    "Name": "Goblin",
+    "MaxHealth": 100,
+    "BaseDamage": 10,
+    "Speed": 50.0,
+    "SpecialAbility": "None"
+  },
+  {
+    "Id": "enemy_orc",
+    "Name": "Orc",
+    "MaxHealth": 200,
+    "BaseDamage": 20,
+    "Speed": 30.0,
+    "SpecialAbility": "None"
+  },
+  {
+    "Id": "enemy_slime",
+    "Name": "Slime",
+    "MaxHealth": 60,
+    "BaseDamage": 6,
+    "Speed": 35.0,
+    "SpecialAbility": "None"
+  },
+  {
+    "Id": "enemy_skeleton",
+    "Name": "Skeleton",
+    "MaxHealth": 140,
+    "BaseDamage": 14,
+    "Speed": 42.0,
+    "SpecialAbility": "None"
+  },
+  {
+    "Id": "enemy_bandit",
+    "Name": "Bandit",
+    "MaxHealth": 120,
+    "BaseDamage": 16,
+    "Speed": 65.0,
+    "SpecialAbility": "None"
+  },
+  {
+    "Id": "enemy_wisp",
+    "Name": "Forest Wisp",
+    "MaxHealth": 80,
+    "BaseDamage": 12,
+    "Speed": 70.0,
+    "SpecialAbility": "None"
+  },
+  {
+    "Id": "enemy_golem",
+    "Name": "Stone Golem",
+    "MaxHealth": 400,
+    "BaseDamage": 28,
+    "Speed": 18.0,
+    "SpecialAbility": "None"
+  },
+  {
+    "Id": "enemy_cultist",
+    "Name": "Cultist",
+    "MaxHealth": 160,
+    "BaseDamage": 18,
+    "Speed": 48.0,
+    "SpecialAbility": "None"
+  }
+]
