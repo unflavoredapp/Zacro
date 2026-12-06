@@ -1,10 +1,11 @@
 import * as THREE from "three";
-import { AIR, BLOCKS, ITEMS, emptyInventory, isSolid } from "./blocks.js";
+import { AIR, BLOCKS, ITEMS, blocksPlayer, emptyInventory } from "./blocks.js";
 import { getMode } from "./modes.js";
 import { levelBonuses, storageCapacity, xpForMine, xpToNext } from "./leveling.js";
 
 const PLAYER_H = 1.7;
 const PLAYER_R = 0.28;
+const STEP_UP = 0.65;
 const EYE = 1.52;
 
 export class Player {
@@ -84,6 +85,7 @@ export class Player {
     this.health = this.maxHealth;
     this.dead = false;
     this.invuln = 1.5;
+    this.unstuck(true);
     this.syncCamera();
   }
 
@@ -396,7 +398,60 @@ export class Player {
     for (let y = y0; y <= y1; y++) {
       for (let z = z0; z <= z1; z++) {
         for (let x = x0; x <= x1; x++) {
-          if (isSolid(this.world.get(x, y, z))) return true;
+          if (blocksPlayer(this.world.get(x, y, z))) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /** Push out of embedded solids (spawn / furniture wedge). */
+  unstuck(force = false) {
+    if (!force && !this.collide(this.pos.x, this.pos.y, this.pos.z)) return false;
+    const baseX = this.pos.x;
+    const baseY = this.pos.y;
+    const baseZ = this.pos.z;
+    const tries = [
+      [0, 0, 0],
+      [0, 1, 0],
+      [0, 0.5, 0],
+      [1, 0, 0],
+      [-1, 0, 0],
+      [0, 0, 1],
+      [0, 0, -1],
+      [1, 0, 1],
+      [1, 0, -1],
+      [-1, 0, 1],
+      [-1, 0, -1],
+      [0, 1, 1],
+      [0, 1, -1],
+      [2, 0, 0],
+      [-2, 0, 0],
+      [0, 0, 2],
+      [0, 0, -2],
+    ];
+    for (const [dx, dy, dz] of tries) {
+      const x = baseX + dx;
+      const y = baseY + dy;
+      const z = baseZ + dz;
+      if (!this.collide(x, y, z)) {
+        this.pos.set(x, y, z);
+        this.vel.set(0, 0, 0);
+        return true;
+      }
+    }
+    // Last resort: scan a small ring for air
+    for (let r = 1; r <= 4; r++) {
+      for (let oz = -r; oz <= r; oz++) {
+        for (let ox = -r; ox <= r; ox++) {
+          const x = Math.floor(baseX) + ox + 0.5;
+          const z = Math.floor(baseZ) + oz + 0.5;
+          const y = Math.floor(baseY) + 1.05;
+          if (!this.collide(x, y, z)) {
+            this.pos.set(x, y, z);
+            this.vel.set(0, 0, 0);
+            return true;
+          }
         }
       }
     }
@@ -406,6 +461,9 @@ export class Player {
   update(dt) {
     if (this.dead) return;
     this.invuln = Math.max(0, this.invuln - dt);
+
+    // If already inside a wall/prop, free the player before applying wish
+    if (this.collide(this.pos.x, this.pos.y, this.pos.z)) this.unstuck();
 
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
@@ -449,10 +507,14 @@ export class Player {
       }
     }
 
-    // axis-separated collision
+    // axis-separated collision + step-up so ledges don't pin you
     let nx = this.pos.x + this.vel.x * dt;
     if (!this.collide(nx, this.pos.y, this.pos.z)) this.pos.x = nx;
-    else this.vel.x = 0;
+    else if (!this.collide(nx, this.pos.y + STEP_UP, this.pos.z)) {
+      this.pos.x = nx;
+      this.pos.y += STEP_UP;
+      this.onGround = true;
+    } else this.vel.x = 0;
 
     let ny = this.pos.y + this.vel.y * dt;
     if (!this.collide(this.pos.x, ny, this.pos.z)) {
@@ -465,7 +527,11 @@ export class Player {
 
     let nz = this.pos.z + this.vel.z * dt;
     if (!this.collide(this.pos.x, this.pos.y, nz)) this.pos.z = nz;
-    else this.vel.z = 0;
+    else if (!this.collide(this.pos.x, this.pos.y + STEP_UP, nz)) {
+      this.pos.z = nz;
+      this.pos.y += STEP_UP;
+      this.onGround = true;
+    } else this.vel.z = 0;
 
     // Keep player inside streamed area; chunks load ahead as you walk
     if (this.pos.y < -5) this.hurt(100);

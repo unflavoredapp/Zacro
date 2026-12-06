@@ -704,11 +704,11 @@ export class World {
     // Suburban house + attached garage showcase (east of keep)
     this.buildHouseWithGarage(12, 8);
 
-    // Spawn inside the keep, facing the furnished back wall (yaw 0 → -Z)
+    // Spawn near the open doorway (not buried in center furniture), looking into the room (−Z)
     this.spawn = {
       x: cx + 0.5,
       y: padY + 1.05,
-      z: cz + 0.5,
+      z: roomMaxZ - 1.5,
       yaw: 0,
       pitch: -0.05,
     };

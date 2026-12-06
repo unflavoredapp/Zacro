@@ -384,7 +384,8 @@ const btnPlace = document.getElementById("btn-place");
 const btnJump = document.getElementById("btn-jump");
 const btnUse = document.getElementById("btn-use");
 
-function joyReset() {
+function joyReset(e) {
+  if (e && joy.id != null && e.pointerId !== joy.id) return;
   joy.active = false;
   joy.id = null;
   joy.dx = 0;
@@ -392,41 +393,25 @@ function joyReset() {
   knobEl.style.transform = "translate(0,0)";
 }
 
-const ptrOpts = { passive: false };
-joyEl.addEventListener("pointerdown", (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  markInput();
-  joy.active = true;
-  joy.id = e.pointerId;
+function joyOriginFromEvent(e) {
   const rect = joyEl.getBoundingClientRect();
-  joy.ox = rect.left + rect.width / 2;
-  joy.oy = rect.top + rect.height / 2;
-  // Snap stick to finger immediately (less “dead” first frame on iOS)
-  let dx0 = e.clientX - joy.ox;
-  let dy0 = e.clientY - joy.oy;
-  const max0 = 48;
-  const len0 = Math.hypot(dx0, dy0) || 1;
-  if (len0 > max0) {
-    dx0 = (dx0 / len0) * max0;
-    dy0 = (dy0 / len0) * max0;
+  // Prefer the on-screen stick center; if the finger is far, use touch point as origin
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
+  if (dist <= rect.width * 0.85) {
+    joy.ox = cx;
+    joy.oy = cy;
+  } else {
+    joy.ox = e.clientX;
+    joy.oy = e.clientY;
   }
-  joy.dx = dx0 / max0;
-  joy.dy = dy0 / max0;
-  knobEl.style.transform = `translate(${dx0}px,${dy0}px)`;
-  try {
-    joyEl.setPointerCapture(e.pointerId);
-  } catch {
-    /* older WebKit */
-  }
-}, ptrOpts);
-joyEl.addEventListener("pointermove", (e) => {
-  if (!joy.active || e.pointerId !== joy.id) return;
-  e.preventDefault();
-  markInput();
-  let dx = e.clientX - joy.ox;
-  let dy = e.clientY - joy.oy;
-  const max = 48;
+}
+
+function applyJoyStick(clientX, clientY) {
+  let dx = clientX - joy.ox;
+  let dy = clientY - joy.oy;
+  const max = 56;
   const len = Math.hypot(dx, dy) || 1;
   if (len > max) {
     dx = (dx / len) * max;
@@ -435,8 +420,44 @@ joyEl.addEventListener("pointermove", (e) => {
   // Screen up is negative dy → forward (move.z+). Right → strafe right (move.x+).
   joy.dx = dx / max;
   joy.dy = dy / max;
-  knobEl.style.transform = `translate(${dx}px,${dy}px)`;
-}, ptrOpts);
+  // Visual knob stays relative to the HUD joystick even when origin is the finger
+  const rect = joyEl.getBoundingClientRect();
+  const kx = Math.max(-max, Math.min(max, clientX - (rect.left + rect.width / 2)));
+  const ky = Math.max(-max, Math.min(max, clientY - (rect.top + rect.height / 2)));
+  knobEl.style.transform = `translate(${kx}px,${ky}px)`;
+}
+
+function startJoy(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  markInput();
+  joy.active = true;
+  joy.id = e.pointerId;
+  joyOriginFromEvent(e);
+  applyJoyStick(e.clientX, e.clientY);
+  try {
+    (e.currentTarget || joyEl).setPointerCapture?.(e.pointerId);
+  } catch {
+    try {
+      joyEl.setPointerCapture(e.pointerId);
+    } catch {
+      /* older WebKit */
+    }
+  }
+}
+
+const ptrOpts = { passive: false };
+joyEl.addEventListener("pointerdown", startJoy, ptrOpts);
+joyEl.addEventListener(
+  "pointermove",
+  (e) => {
+    if (!joy.active || e.pointerId !== joy.id) return;
+    e.preventDefault();
+    markInput();
+    applyJoyStick(e.clientX, e.clientY);
+  },
+  ptrOpts
+);
 joyEl.addEventListener("pointerup", joyReset);
 joyEl.addEventListener("pointercancel", joyReset);
 joyEl.addEventListener("lostpointercapture", joyReset);
@@ -472,16 +493,21 @@ btnUse?.addEventListener("pointerdown", (e) => {
 }, ptrOpts);
 
 // Look: right-side drag — capture + preventDefault so iOS doesn't delay / gesture-steal
+// Left ~45% of the screen is a virtual move pad (not only the small joystick graphic).
 function onLookStart(e) {
   if (!playing || ui.panelOpen) return;
   if (e.target.closest?.("#joystick, #action-pad, #hotbar, #menu-rail, .sheet, .xp-footer")) return;
-  // left half reserved for joystick on touch
-  if (e.pointerType === "touch" && e.clientX < window.innerWidth * 0.42) return;
+  const touchLike = e.pointerType === "touch" || isCoarsePointer;
+  if (touchLike && e.clientX < window.innerWidth * 0.45) {
+    // Whole left side drives movement so you aren't stuck needing a tiny hit target
+    startJoy(e);
+    return;
+  }
   e.preventDefault();
   markInput();
   lookState.active = true;
   lookState.id = e.pointerId;
-  lookState.touch = e.pointerType === "touch" || isCoarsePointer;
+  lookState.touch = touchLike;
   lookState.x = e.clientX;
   lookState.y = e.clientY;
   try {
@@ -491,6 +517,13 @@ function onLookStart(e) {
   }
 }
 function onLookMove(e) {
+  // Virtual left-pad stick
+  if (joy.active && e.pointerId === joy.id) {
+    e.preventDefault();
+    markInput();
+    applyJoyStick(e.clientX, e.clientY);
+    return;
+  }
   if (!lookState.active || e.pointerId !== lookState.id) return;
   e.preventDefault();
   markInput();
@@ -503,6 +536,10 @@ function onLookMove(e) {
   player.lookDelta(dx, dy, lookState.touch);
 }
 function onLookEnd(e) {
+  if (joy.active && e.pointerId === joy.id) {
+    joyReset(e);
+    return;
+  }
   if (e.pointerId === lookState.id) {
     lookState.active = false;
     lookState.id = null;

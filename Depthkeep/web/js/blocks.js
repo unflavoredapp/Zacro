@@ -240,6 +240,27 @@ export function isSolid(id) {
   return !!(BLOCKS[id]?.solid);
 }
 
+/**
+ * Whether a block stops the player AABB.
+ * Seating / tables / soft props stay visible but must not trap you in the keep.
+ */
+export function blocksPlayer(id) {
+  const b = BLOCKS[id];
+  if (!b || !b.solid) return false;
+  if (b.passable) return false;
+  const key = b.key || "";
+  const shape = b.shape || "";
+  const tag = `${key} ${shape}`;
+  if (
+    /chair|stool|sofa|throne|table|desk|bed|carpet|lantern|curtain|banner|fern|plant|door|window|rug|runner/.test(
+      tag
+    )
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function isOpaque(id) {
   return !!(BLOCKS[id]?.opaque);
 }
