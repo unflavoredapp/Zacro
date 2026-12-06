@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>unflavoredapp — personal forge</title>
+    <meta
+      name="description"
+      content="Personal site for unflavoredapp — games, signing tools, and experiments from the forge."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Syne:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="icon" href="./assets/avatar.png" type="image/png" />
+  </head>
+  <body>
+    <div class="noise" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <a class="topbar__mark" href="#top">unflavoredapp</a>
+      <nav class="topbar__nav" aria-label="Primary">
+        <a href="#forge">Forge</a>
+        <a href="#repos">Repos</a>
+        <a
+          class="topbar__external"
+          href="https://github.com/unflavoredapp"
+          target="_blank"
+          rel="noopener noreferrer"
+          >GitHub ↗</a
+        >
+      </nav>
+    </header>
+
+    <main id="top">
+      <section class="hero" aria-labelledby="brand">
+        <div class="hero__field" aria-hidden="true">
+          <canvas id="constellation" width="1200" height="800"></canvas>
+        </div>
+        <div class="hero__content">
+          <p class="hero__kicker">Personal forge · GitHub profile site</p>
+          <h1 id="brand" class="hero__brand">
+            <span class="hero__brand-glow">unflavored</span>
+            <span class="hero__brand-accent">app</span>
+          </h1>
+          <p class="hero__lede">
+            Games, signing tools, and sharp little experiments — published from the public repos.
+          </p>
+          <div class="hero__actions">
+            <a class="btn btn--primary" href="#forge">See the forge</a>
+            <a
+              class="btn btn--ghost"
+              href="https://github.com/unflavoredapp"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Open GitHub</a
+            >
+          </div>
+        </div>
+        <aside class="hero__profile" aria-label="Profile summary">
+          <img
+            class="hero__avatar"
+            src="./assets/avatar.png"
+            alt="Avatar for unflavoredapp"
+            width="96"
+            height="96"
+          />
+          <dl class="hero__stats">
+            <div>
+              <dt>Repos</dt>
+              <dd id="stat-repos">18</dd>
+            </div>
+            <div>
+              <dt>Followers</dt>
+              <dd id="stat-followers">2</dd>
+            </div>
+            <div>
+              <dt>Joined</dt>
+              <dd>2025</dd>
+            </div>
+          </dl>
+        </aside>
+      </section>
+
+      <section class="forge" id="forge" aria-labelledby="forge-title">
+        <div class="section-head">
+          <p class="eyebrow">Featured build</p>
+          <h2 id="forge-title">OpenRealm</h2>
+          <p class="section-copy">
+            RotMG-style bullet hell — Godot 4 client, authoritative .NET server, twin-stick iOS controls.
+          </p>
+        </div>
+        <div class="forge__stage">
+          <div class="forge__visual" aria-hidden="true">
+            <div class="forge__orbit forge__orbit--a"></div>
+            <div class="forge__orbit forge__orbit--b"></div>
+            <div class="forge__core">
+              <span>OR</span>
+            </div>
+          </div>
+          <div class="forge__detail">
+            <ul class="forge__meta">
+              <li><span>Stack</span> Godot 4 · C# · UDP</li>
+              <li><span>Repo</span> unflavoredapp/Zacro</li>
+              <li><span>Platforms</span> Desktop · iOS</li>
+            </ul>
+            <a
+              class="btn btn--primary"
+              href="https://github.com/unflavoredapp/Zacro"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Open Zacro on GitHub</a
+            >
+          </div>
+        </div>
+      </section>
+
+      <section class="repos" id="repos" aria-labelledby="repos-title">
+        <div class="section-head">
+          <p class="eyebrow">Public inventory</p>
+          <h2 id="repos-title">Repositories</h2>
+          <p class="section-copy">
+            Live from the GitHub API when available — otherwise a local snapshot of public repos.
+          </p>
+        </div>
+        <div class="repos__toolbar">
+          <label class="sr-only" for="repo-filter">Filter repositories</label>
+          <input
+            id="repo-filter"
+            type="search"
+            placeholder="Filter by name or language…"
+            autocomplete="off"
+          />
+          <p class="repos__status" id="repos-status" aria-live="polite">Loading repositories…</p>
+        </div>
+        <div class="repo-list" id="repo-list" role="list"></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>
+        Built as a personal site for
+        <a href="https://github.com/unflavoredapp" target="_blank" rel="noopener noreferrer"
+          >@unflavoredapp</a
+        >
+        — not affiliated with GitHub, Inc.
+      </p>
+    </footer>
+
+    <script src="./app.js" type="module"></script>
+  </body>
+</html>
