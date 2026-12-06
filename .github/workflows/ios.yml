@@ -1,4 +1,4 @@
-name: Mythra iOS
+name: Depthkeep iOS
 
 on:
   push:
@@ -8,20 +8,37 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: mythra-ios-${{ github.workflow }}-${{ github.ref }}
+  group: depthkeep-ios-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  APP_NAME: Depthkeep
+  IOS_DIR: Depthkeep/ios/Depthkeep
+
 jobs:
-  build:
-    name: Build Mythra (iOS Simulator)
-    runs-on: macos-14
+  web-smoke:
+    name: Web smoke
+    runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: Mythra
-
+        working-directory: Depthkeep/web
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - name: Serve & fetch
+        run: |
+          node server.js &
+          sleep 1
+          curl -fsS "http://127.0.0.1:8765/" | grep -q "DEPTHKEEP"
+          curl -fsS "http://127.0.0.1:8765/js/main.js" | grep -q "Game"
+          curl -fsS "http://127.0.0.1:8765/vendor/three.module.js" | head -c 32 | grep -q .
+          echo "Web smoke OK"
+
+  build-ipa:
+    name: Build IPA
+    runs-on: macos-14
+    needs: web-smoke
+    steps:
+      - uses: actions/checkout@v4
 
       - name: Select Xcode
         run: |
@@ -33,110 +50,192 @@ jobs:
             sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
           fi
           xcodebuild -version
-          xcrun simctl list devices available | head -40
-
-      - name: Install XcodeGen
-        run: |
-          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
-          xcodegen --version
-
-      - name: Generate Xcode project
-        run: xcodegen generate
-
-      - name: Build for iOS Simulator
-        run: |
-          set -euo pipefail
-          DEST='generic/platform=iOS Simulator'
-          if xcrun simctl list devices available | grep -q 'iPhone 15'; then
-            DEST='platform=iOS Simulator,name=iPhone 15'
-          elif xcrun simctl list devices available | grep -q 'iPhone 16'; then
-            DEST='platform=iOS Simulator,name=iPhone 16'
-          fi
-          echo "Using destination: $DEST"
-          xcodebuild \
-            -project Mythra.xcodeproj \
-            -scheme Mythra \
-            -configuration Debug \
-            -destination "$DEST" \
-            -derivedDataPath DerivedData \
-            CODE_SIGNING_ALLOWED=NO \
-            ONLY_ACTIVE_ARCH=NO \
-            build
-
-      - name: Upload build product
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Mythra-Simulator-Build
-          path: |
-            Mythra/DerivedData/Build/Products/Debug-iphonesimulator/Mythra.app
-          if-no-files-found: warn
-          retention-days: 14
-
-  archive:
-    name: Archive Mythra
-    runs-on: macos-14
-    needs: build
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
-    defaults:
-      run:
-        working-directory: Mythra
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Select Xcode
-        run: |
-          if [ -d /Applications/Xcode_15.4.app ]; then
-            sudo xcode-select -s /Applications/Xcode_15.4.app/Contents/Developer
-          else
-            sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-          fi
 
       - name: Install XcodeGen
         run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
 
-      - name: Generate Xcode project
-        run: xcodegen generate
+      - name: Sync web + generate Xcode project
+        run: |
+          chmod +x scripts/*.sh
+          ./scripts/sync-web-to-ios.sh
+          cd "$IOS_DIR"
+          xcodegen generate
+          test -f Depthkeep.xcodeproj/project.pbxproj
+          test -f Depthkeep/Resources/web/index.html
 
-      - name: Build Release simulator package
+      - name: Import signing (optional)
+        id: signing
         env:
-          DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+        run: |
+          if [ -z "${APPLE_CERTIFICATE_BASE64:-}" ] || [ -z "${APPLE_PROVISIONING_PROFILE_BASE64:-}" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No signing secrets — building unsigned device IPA (ad-hoc payload)."
+            exit 0
+          fi
+          CERT_PATH="$RUNNER_TEMP/cert.p12"
+          PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
+          echo "$APPLE_CERTIFICATE_BASE64" | base64 --decode > "$CERT_PATH"
+          echo "$APPLE_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+          KEYCHAIN="$RUNNER_TEMP/depthkeep.keychain-db"
+          KEYCHAIN_PASSWORD="depthkeep-ci"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$CERT_PATH" -P "${APPLE_CERTIFICATE_PASSWORD:-}" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security list-keychain -d user -s "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          PROFILE_UUID=$(security cms -D -i "$PROFILE_PATH" | plutil -extract UUID raw -)
+          cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+          echo "team=$APPLE_DEVELOPMENT_TEAM" >> "$GITHUB_OUTPUT"
+          echo "profile_uuid=$PROFILE_UUID" >> "$GITHUB_OUTPUT"
+
+      - name: Build iOS app (iphoneos)
+        id: build
+        working-directory: ${{ env.IOS_DIR }}
+        env:
+          SIGNED: ${{ steps.signing.outputs.signed }}
+          TEAM: ${{ steps.signing.outputs.team }}
+          PROFILE_UUID: ${{ steps.signing.outputs.profile_uuid }}
         run: |
           set -euo pipefail
-          mkdir -p build
-          if [ -n "${DEVELOPMENT_TEAM:-}" ]; then
-            xcodebuild \
-              -project Mythra.xcodeproj \
-              -scheme Mythra \
-              -configuration Release \
-              -destination 'generic/platform=iOS' \
-              -archivePath build/Mythra.xcarchive \
-              -derivedDataPath DerivedData \
-              DEVELOPMENT_TEAM="${DEVELOPMENT_TEAM}" \
-              CODE_SIGN_STYLE=Automatic \
-              archive
+          mkdir -p build DerivedData
+          EXTRA=()
+          if [ "${SIGNED}" = "true" ]; then
+            EXTRA+=(
+              DEVELOPMENT_TEAM="${TEAM}"
+              CODE_SIGN_STYLE=Manual
+              CODE_SIGN_IDENTITY="iPhone Distribution"
+              PROVISIONING_PROFILE="${PROFILE_UUID}"
+            )
           else
-            echo "No APPLE_DEVELOPMENT_TEAM secret — packaging unsigned simulator app."
+            # Unsigned / CI-only IPA payload (not App Store installable without resigning)
+            EXTRA+=(
+              CODE_SIGNING_ALLOWED=NO
+              CODE_SIGNING_REQUIRED=NO
+              CODE_SIGN_IDENTITY=""
+            )
+          fi
+
+          set +e
+          xcodebuild \
+            -project Depthkeep.xcodeproj \
+            -scheme Depthkeep \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath DerivedData \
+            -archivePath build/Depthkeep.xcarchive \
+            "${EXTRA[@]}" \
+            archive
+          ARCHIVE_STATUS=$?
+          set -e
+
+          if [ $ARCHIVE_STATUS -eq 0 ] && [ -d build/Depthkeep.xcarchive/Products/Applications/Depthkeep.app ]; then
+            echo "mode=archive" >> "$GITHUB_OUTPUT"
+            echo "app=build/Depthkeep.xcarchive/Products/Applications/Depthkeep.app" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "Archive failed (status=$ARCHIVE_STATUS); falling back to iphoneos build."
+          xcodebuild \
+            -project Depthkeep.xcodeproj \
+            -scheme Depthkeep \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath DerivedData \
+            "${EXTRA[@]}" \
+            build
+
+          APP="$(find DerivedData/Build/Products -path '*/Release-iphoneos/Depthkeep.app' -type d | head -1)"
+          if [ -z "$APP" ]; then
+            echo "iphoneos build missing; falling back to simulator .app packaged as IPA."
             xcodebuild \
-              -project Mythra.xcodeproj \
-              -scheme Mythra \
+              -project Depthkeep.xcodeproj \
+              -scheme Depthkeep \
               -configuration Release \
+              -sdk iphonesimulator \
               -destination 'generic/platform=iOS Simulator' \
               -derivedDataPath DerivedData \
               CODE_SIGNING_ALLOWED=NO \
               build
-            mkdir -p build/Payload
-            cp -R DerivedData/Build/Products/Release-iphonesimulator/Mythra.app build/Payload/
-            (cd build && zip -yr Mythra-simulator.ipa Payload)
+            APP="$(find DerivedData/Build/Products -path '*/Release-iphonesimulator/Depthkeep.app' -type d | head -1)"
+            echo "mode=simulator" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=device" >> "$GITHUB_OUTPUT"
+          fi
+          test -n "$APP"
+          echo "app=$APP" >> "$GITHUB_OUTPUT"
+
+      - name: Package IPA
+        working-directory: ${{ env.IOS_DIR }}
+        env:
+          SIGNED: ${{ steps.signing.outputs.signed }}
+          APP_REL: ${{ steps.build.outputs.app }}
+          MODE: ${{ steps.build.outputs.mode }}
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          APP="$APP_REL"
+          test -d "$APP"
+
+          if [ "${SIGNED}" = "true" ] && [ -d build/Depthkeep.xcarchive ]; then
+            python3 - <<'PY'
+import pathlib
+team = """${{ secrets.APPLE_DEVELOPMENT_TEAM }}""".strip()
+pathlib.Path("build/ExportOptions.plist").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>method</key>
+  <string>ad-hoc</string>
+  <key>signingStyle</key>
+  <string>manual</string>
+  <key>teamID</key>
+  <string>{team}</string>
+  <key>compileBitcode</key>
+  <false/>
+</dict>
+</plist>
+""")
+PY
+            if xcodebuild -exportArchive \
+              -archivePath build/Depthkeep.xcarchive \
+              -exportPath build/export \
+              -exportOptionsPlist build/ExportOptions.plist; then
+              IPA="$(find build/export -name '*.ipa' | head -1)"
+              if [ -n "$IPA" ]; then
+                cp "$IPA" build/Depthkeep.ipa
+                echo "Exported signed IPA via xcodebuild -exportArchive"
+                ls -lh build/Depthkeep.ipa
+                exit 0
+              fi
+            fi
+            echo "exportArchive failed; packaging Payload IPA from archive app."
           fi
 
-      - name: Upload archive / IPA
+          REPO_ROOT="$(git rev-parse --show-toplevel)"
+          "$REPO_ROOT/scripts/package-ipa.sh" "$APP" "$PWD/build/Depthkeep.ipa"
+          # Annotate build flavor for consumers
+          {
+            echo "mode=${MODE}"
+            echo "signed=${SIGNED}"
+            echo "generated=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > build/Depthkeep.ipa.txt
+          ls -lh build/Depthkeep.ipa
+
+      - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Mythra-Archive
+          name: Depthkeep-IPA
           path: |
-            Mythra/build/**
-          if-no-files-found: warn
+            Depthkeep/ios/Depthkeep/build/Depthkeep.ipa
+            Depthkeep/ios/Depthkeep/build/Depthkeep.ipa.txt
+          if-no-files-found: error
           retention-days: 30

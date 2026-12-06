@@ -1,6 +1,6 @@
-name: Mythra
+name: Depthkeep
 options:
-  bundleIdPrefix: com.mythra
+  bundleIdPrefix: com.depthkeep
   deploymentTarget:
     iOS: "16.0"
   xcodeVersion: "15.0"
@@ -13,24 +13,29 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
 targets:
-  Mythra:
+  Depthkeep:
     type: application
     platform: iOS
     sources:
-      - path: Mythra
+      - path: Depthkeep
         excludes:
           - "**/.DS_Store"
+          - "Resources/web/**"
+      - path: Depthkeep/Resources/web
+        type: folder
+        buildPhase: resources
+        optional: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.mythra.game
+        PRODUCT_BUNDLE_IDENTIFIER: com.depthkeep.game
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        INFOPLIST_FILE: Mythra/Info.plist
+        INFOPLIST_FILE: Depthkeep/Info.plist
         TARGETED_DEVICE_FAMILY: "1,2"
 schemes:
-  Mythra:
+  Depthkeep:
     build:
       targets:
-        Mythra: all
+        Depthkeep: all
     run:
       config: Debug
     archive:
