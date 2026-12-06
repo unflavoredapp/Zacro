@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Export OpenRealm Godot client for iOS (requires Godot 4.3+ .NET build + export templates).
+# Export OpenRealm Godot client for iOS as an Xcode project, then optionally
+# package an unsigned .ipa (no Apple ID required).
 #
 # Usage:
 #   GODOT=/path/to/Godot ./OpenRealm/scripts/export-ios.sh
-#   GODOT=... ./OpenRealm/scripts/export-ios.sh --xcode   # unsigned Xcode project
-#   APPLE_TEAM_ID=XXXXXXXX ./OpenRealm/scripts/export-ios.sh
+#   GODOT=... ./OpenRealm/scripts/export-ios.sh --ipa   # also xcodebuild + package
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CLIENT="$ROOT/godot-client"
 OUT_DIR="$ROOT/build/ios"
 GODOT_BIN="${GODOT:-godot}"
-MODE="ipa"
+DO_IPA=0
 
 for arg in "$@"; do
   case "$arg" in
-    --xcode) MODE="xcode" ;;
-    --ipa) MODE="ipa" ;;
+    --ipa) DO_IPA=1 ;;
+    --xcode) DO_IPA=0 ;;
   esac
 done
 
@@ -27,35 +27,51 @@ if ! command -v "$GODOT_BIN" >/dev/null 2>&1 && [[ ! -x "$GODOT_BIN" ]]; then
   exit 1
 fi
 
-if [[ -n "${APPLE_TEAM_ID:-}" ]]; then
-  python3 - <<PY
-import os, pathlib, re
-path = pathlib.Path("$CLIENT/export_presets.cfg")
+# Force project-only export so we can package unsigned ourselves
+python3 - <<PY
+from pathlib import Path
+path = Path("$CLIENT/export_presets.cfg")
 text = path.read_text()
-team = os.environ["APPLE_TEAM_ID"]
-text, n = re.subn(
-    r'application/app_store_team_id="[^"]*"',
-    f'application/app_store_team_id="{team}"',
-    text,
-    count=1,
+text = text.replace(
+    "application/export_project_only=false",
+    "application/export_project_only=true",
 )
-if n != 1:
-    raise SystemExit("failed to inject app_store_team_id")
 path.write_text(text)
-print(f"Injected APPLE_TEAM_ID into export_presets.cfg")
 PY
-fi
 
 echo "==> Importing project (headless)"
 "$GODOT_BIN" --headless --path "$CLIENT" --editor --quit-after 1 || true
 
-if [[ "$MODE" == "ipa" ]]; then
-  echo "==> Exporting iOS IPA → $OUT_DIR/OpenRealm.ipa"
-  echo "    (needs Apple Team ID + signing identities in the preset)"
-  "$GODOT_BIN" --headless --path "$CLIENT" --export-release "iOS" "$OUT_DIR/OpenRealm.ipa"
-else
-  echo "==> Exporting Xcode project → $OUT_DIR/OpenRealm/"
-  "$GODOT_BIN" --headless --path "$CLIENT" --export-release "iOS" "$OUT_DIR/OpenRealm"
+echo "==> Exporting Xcode project → $OUT_DIR/OpenRealm"
+"$GODOT_BIN" --headless --path "$CLIENT" --export-release "iOS" "$OUT_DIR/OpenRealm"
+
+if [[ "$DO_IPA" -eq 1 ]]; then
+  if [[ "$(uname -s)" != "Darwin" ]]; then
+    echo "xcodebuild only on macOS — Xcode project is at $OUT_DIR/OpenRealm"
+    exit 0
+  fi
+  PROJ="$(find "$OUT_DIR" -name '*.xcodeproj' -type d | head -1)"
+  DIR="$(dirname "$PROJ")"
+  SCHEME="OpenRealm"
+  echo "==> Unsigned xcodebuild in $DIR"
+  (
+    cd "$DIR"
+    xcodebuild \
+      -project "$(basename "$PROJ")" \
+      -scheme "$SCHEME" \
+      -configuration Release \
+      -sdk iphoneos \
+      -destination 'generic/platform=iOS' \
+      -derivedDataPath DerivedData \
+      CODE_SIGNING_ALLOWED=NO \
+      CODE_SIGNING_REQUIRED=NO \
+      CODE_SIGN_IDENTITY="" \
+      build
+  )
+  APP="$(find "$DIR/DerivedData/Build/Products" -path '*/Release-iphoneos/*.app' -type d | head -1)"
+  mkdir -p "$ROOT/build/artifacts"
+  "$ROOT/scripts/package-ipa.sh" "$APP" "$ROOT/build/artifacts/OpenRealm.ipa"
+  echo "==> Unsigned IPA: $ROOT/build/artifacts/OpenRealm.ipa"
 fi
 
 echo "==> Done"
