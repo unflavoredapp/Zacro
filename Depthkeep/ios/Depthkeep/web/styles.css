@@ -344,6 +344,11 @@ body.playing #action-pad { opacity: 1; }
 }
 body.playing .menu-rail { opacity: 0.85; pointer-events: auto; }
 body.menu-open .menu-rail { opacity: 0; pointer-events: none; }
+body.menu-open #hotbar,
+body.menu-open #weapon-readout {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
 .rail-btn {
   width: 36px;
   height: 36px;
@@ -690,7 +695,7 @@ body.playing #title-screen { display: none; }
 :root {
   --cmz-cyan: #55aaff;
   --cmz-cyan-dim: rgba(85, 170, 255, 0.4);
-  --cmz-panel: rgba(10, 28, 48, 0.78);
+  --cmz-panel: rgba(8, 22, 40, 0.94);
   --cmz-orange: #e87538;
   --cmz-crimson: #d04040;
   --cmz-yellow: #ffff00;
@@ -1274,16 +1279,20 @@ body.menu-open #touch-layer { opacity: 0 !important; pointer-events: none !impor
 
 /* Short landscape — last so it wins over base craft rules */
 @media (orientation: landscape) and (max-height: 480px) {
+  /* Hotbar is hidden while menus are open — reclaim that vertical space */
   .sheet.cmz-sheet.cmz-exact {
-    padding-top: calc(12px + var(--safe-top));
-    padding-bottom: calc(72px + var(--safe-bottom));
+    padding-top: calc(28px + var(--safe-top));
+    padding-bottom: calc(12px + var(--safe-bottom));
+  }
+  .cmz-x {
+    top: calc(8px + var(--safe-top));
   }
   .cmz-sheet-inner {
     width: min(980px, 97vw);
-    max-height: calc(100vh - 88px - var(--safe-top) - var(--safe-bottom));
+    max-height: calc(100vh - 48px - var(--safe-top) - var(--safe-bottom));
   }
   .cmz-pane {
-    max-height: calc(100vh - 96px - var(--safe-top) - var(--safe-bottom));
+    max-height: calc(100vh - 56px - var(--safe-top) - var(--safe-bottom));
   }
   /* Cats as a single horizontal strip so all 4 stay tappable */
   .cmz-craft-upper {

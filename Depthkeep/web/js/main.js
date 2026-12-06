@@ -398,7 +398,7 @@ window.addEventListener("mouseup", (e) => {
 });
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 window.addEventListener("wheel", (e) => {
-  if (!playing) return;
+  if (!playing || ui.panelOpen) return;
   player.selected = (player.selected + (e.deltaY > 0 ? 1 : -1) + 10) % 10;
 });
 
