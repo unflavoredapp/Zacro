@@ -1,21 +1,38 @@
 name: OpenRealm iOS
 
+# Builds an unsigned .ipa for sideload (AltStore / Sideloadly / etc.).
+# No Apple ID / Team ID required. The plain "OpenRealm" workflow only
+# runs dotnet build and never produces an IPA.
+
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "OpenRealm/godot-client/**"
+      - "OpenRealm/LastLight.Common/**"
+      - "OpenRealm/scripts/**"
+      - ".github/workflows/openrealm-ios.yml"
   pull_request:
     branches: [main]
     paths:
       - "OpenRealm/godot-client/**"
       - "OpenRealm/LastLight.Common/**"
+      - "OpenRealm/scripts/**"
       - ".github/workflows/openrealm-ios.yml"
+
+concurrency:
+  group: openrealm-ios-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   GODOT_VERSION: "4.3-stable"
+  APP_NAME: OpenRealm
 
 jobs:
   export-ios:
-    name: Export iOS IPA
-    runs-on: macos-14
+    name: Export unsigned IPA
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -24,6 +41,17 @@ jobs:
         with:
           dotnet-version: "9.0.x"
 
+      - name: Select Xcode
+        run: |
+          if [ -d /Applications/Xcode_16.0.app ]; then
+            sudo xcode-select -s /Applications/Xcode_16.0.app/Contents/Developer
+          elif [ -d /Applications/Xcode_15.4.app ]; then
+            sudo xcode-select -s /Applications/Xcode_15.4.app/Contents/Developer
+          else
+            sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          fi
+          xcodebuild -version
+
       - name: Cache Godot
         id: cache-godot
         uses: actions/cache@v4
@@ -31,7 +59,7 @@ jobs:
           path: |
             ~/godot
             ~/Library/Application Support/Godot/export_templates
-          key: godot-dotnet-${{ env.GODOT_VERSION }}-macos
+          key: godot-dotnet-${{ env.GODOT_VERSION }}-macos-v3
 
       - name: Download Godot 4.3 .NET + iOS templates
         if: steps.cache-godot.outputs.cache-hit != 'true'
@@ -42,14 +70,9 @@ jobs:
           curl -fsSL -o godot.zip \
             "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_mono_macos.universal.zip"
           unzip -qo godot.zip -d "$HOME/godot"
-          # Locate binary
-          GODOT_APP="$(find "$HOME/godot" -name 'Godot*.app' -maxdepth 3 | head -1)"
-          echo "Godot app: $GODOT_APP"
           curl -fsSL -o templates.tpz \
             "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_mono_export_templates.tpz"
-          # tpz is a zip of templates
           mkdir -p /tmp/templates && unzip -qo templates.tpz -d /tmp/templates
-          # Expected folder name: 4.3.stable.mono
           TEMPLATE_DIR="$HOME/Library/Application Support/Godot/export_templates/4.3.stable.mono"
           mkdir -p "$TEMPLATE_DIR"
           if [[ -d /tmp/templates/templates ]]; then
@@ -59,39 +82,185 @@ jobs:
           fi
           ls -la "$TEMPLATE_DIR" | head
 
+      - name: Resolve Godot binary
+        id: godot
+        run: |
+          set -euo pipefail
+          GODOT_BIN="$(find "$HOME/godot" -type f -path '*/Contents/MacOS/Godot*' | head -1)"
+          if [[ -z "${GODOT_BIN}" ]]; then
+            GODOT_BIN="$(find "$HOME/godot" -type f -name 'Godot*' | head -1)"
+          fi
+          chmod +x "$GODOT_BIN" || true
+          echo "bin=$GODOT_BIN" >> "$GITHUB_OUTPUT"
+          echo "Using $GODOT_BIN"
+
       - name: Build C# assemblies
         run: |
           dotnet build OpenRealm/godot-client/LastLight.GodotClient.csproj -c Release
 
-      - name: Export iOS (unsigned / project)
-        id: export
-        continue-on-error: true
+      - name: Prefer Xcode project export (unsigned)
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          path = Path("OpenRealm/godot-client/export_presets.cfg")
+          text = path.read_text()
+          text = text.replace(
+              "application/export_project_only=false",
+              "application/export_project_only=true",
+          )
+          # Godot refuses to export if Team ID is empty — dummy is fine for
+          # unsigned sideload IPAs (xcodebuild uses CODE_SIGNING_ALLOWED=NO).
+          text, n = re.subn(
+              r'application/app_store_team_id="[^"]*"',
+              'application/app_store_team_id="UNSIGNED00"',
+              text,
+              count=1,
+          )
+          if n != 1:
+              raise SystemExit("failed to set dummy app_store_team_id")
+          path.write_text(text)
+          print("export_project_only=true team_id=UNSIGNED00 (dummy)")
+          PY
+
+      - name: Export Godot → Xcode project
+        env:
+          GODOT_BIN: ${{ steps.godot.outputs.bin }}
         run: |
           set -euo pipefail
-          GODOT_BIN="$(find "$HOME/godot" -type f -path '*/Contents/MacOS/Godot*' | head -1)"
-          if [[ -z "$GODOT_BIN" ]]; then
-            GODOT_BIN="$(find "$HOME/godot" -type f -name 'Godot*' | head -1)"
-          fi
-          echo "Using $GODOT_BIN"
-          chmod +x "$GODOT_BIN" || true
           mkdir -p OpenRealm/build/ios
-          # Prefer Xcode project export if IPA signing isn't configured
           "$GODOT_BIN" --headless --path OpenRealm/godot-client --import || true
           "$GODOT_BIN" --headless --path OpenRealm/godot-client \
-            --export-release "iOS" "$PWD/OpenRealm/build/ios/OpenRealm.ipa"
+            --export-release "iOS" "$PWD/OpenRealm/build/ios/OpenRealm"
+          echo "Export tree:"
+          find OpenRealm/build/ios -maxdepth 3 \( -name '*.xcodeproj' -o -name '*.xcworkspace' -o -type d \) | head -40
+
+      - name: Locate Xcode project
+        id: xcode
+        run: |
+          set -euo pipefail
+          PROJ="$(find OpenRealm/build/ios -name '*.xcodeproj' -type d | head -1)"
+          if [[ -z "$PROJ" ]]; then
+            echo "No .xcodeproj under OpenRealm/build/ios" >&2
+            find OpenRealm/build/ios | head -80 >&2 || true
+            exit 1
+          fi
+          DIR="$(dirname "$PROJ")"
+          echo "project=$PROJ" >> "$GITHUB_OUTPUT"
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+          echo "Found $PROJ"
+
+      - name: xcodebuild unsigned (iphoneos)
+        id: build
+        working-directory: ${{ steps.xcode.outputs.dir }}
+        run: |
+          set -euo pipefail
+          mkdir -p build DerivedData
+          PROJ="$(basename "${{ steps.xcode.outputs.project }}")"
+          SCHEME="${APP_NAME}"
+          # Discover scheme if needed
+          if ! xcodebuild -list -project "$PROJ" 2>/dev/null | grep -q "$SCHEME"; then
+            SCHEME="$(xcodebuild -list -project "$PROJ" 2>/dev/null | awk '/Schemes:/{f=1;next} f&&NF{print $1; exit}')"
+          fi
+          echo "Building scheme=$SCHEME project=$PROJ (CODE_SIGNING_ALLOWED=NO)"
+
+          EXTRA=(
+            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_REQUIRED=NO
+            CODE_SIGN_IDENTITY=""
+            CODE_SIGN_STYLE=Manual
+          )
+
+          app_ok() {
+            local a="$1"
+            [[ -d "$a" && -f "$a/Info.plist" ]] || return 1
+            find "$a" -maxdepth 1 -type f -perm -111 | grep -q .
+          }
+
+          set +e
+          xcodebuild \
+            -project "$PROJ" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath DerivedData \
+            "${EXTRA[@]}" \
+            build 2>&1 | tee build/xcode-iphoneos.log
+          BUILD_STATUS=${PIPESTATUS[0]}
+          set -e
+
+          APP="$(find DerivedData/Build/Products -path "*/Release-iphoneos/${APP_NAME}.app" -type d | head -1 || true)"
+          if [[ -z "${APP:-}" ]]; then
+            APP="$(find DerivedData/Build/Products -path '*/Release-iphoneos/*.app' -type d | head -1 || true)"
+          fi
+
+          if ! app_ok "${APP:-}"; then
+            echo "iphoneos build missing/empty (status=$BUILD_STATUS); falling back to simulator .app packaged as IPA."
+            rg -n "error:|BUILD FAILED" build/xcode-iphoneos.log | head -40 || true
+            xcodebuild \
+              -project "$PROJ" \
+              -scheme "$SCHEME" \
+              -configuration Release \
+              -sdk iphonesimulator \
+              -destination 'generic/platform=iOS Simulator' \
+              -derivedDataPath DerivedData \
+              CODE_SIGNING_ALLOWED=NO \
+              build 2>&1 | tee build/xcode-simulator.log
+            APP="$(find DerivedData/Build/Products -path "*/Release-iphonesimulator/${APP_NAME}.app" -type d | head -1 || true)"
+            if [[ -z "${APP:-}" ]]; then
+              APP="$(find DerivedData/Build/Products -path '*/Release-iphonesimulator/*.app' -type d | head -1)"
+            fi
+            echo "mode=simulator" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=device" >> "$GITHUB_OUTPUT"
+          fi
+
+          app_ok "$APP"
+          echo "Validated app: $APP"
+          ls -lah "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          # Absolute path for later steps
+          echo "app=$(cd "$(dirname "$APP")" && pwd)/$(basename "$APP")" >> "$GITHUB_OUTPUT"
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          chmod +x OpenRealm/scripts/package-ipa.sh
+          mkdir -p OpenRealm/build/artifacts
+          APP="${{ steps.build.outputs.app }}"
+          test -d "$APP"
+          ./OpenRealm/scripts/package-ipa.sh "$APP" "$PWD/OpenRealm/build/artifacts/OpenRealm.ipa"
+          {
+            echo "mode=${{ steps.build.outputs.mode }}"
+            echo "signed=false"
+            echo "generated=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "note=Unsigned IPA for sideload — no Apple ID required. Re-sign with your tool of choice."
+          } > OpenRealm/build/artifacts/OpenRealm.ipa.txt
+          ls -lah OpenRealm/build/artifacts/
 
       - name: Upload IPA artifact
-        if: steps.export.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: openrealm-ios
-          path: OpenRealm/build/ios/**
-          if-no-files-found: warn
+          name: OpenRealm-IPA
+          path: |
+            OpenRealm/build/artifacts/OpenRealm.ipa
+            OpenRealm/build/artifacts/OpenRealm.ipa.txt
+          if-no-files-found: error
+          retention-days: 14
 
-      - name: Note on export failure
-        if: steps.export.outcome != 'success'
+      - name: Summarize
+        if: always()
+        env:
+          MODE: ${{ steps.build.outputs.mode }}
         run: |
-          echo "::warning::Godot iOS export needs Apple team ID / signing in export_presets.cfg for a full IPA."
-          echo "Mobile touch controls and export preset are still in-tree; export locally with Godot .NET + Xcode."
-          # Don't fail the PR solely on unsigned CI export — C# build above is required.
-          exit 0
+          {
+            echo "## OpenRealm unsigned IPA"
+            echo ""
+            echo "- No Apple ID / Team ID required"
+            echo "- Artifact: **OpenRealm-IPA** → \`OpenRealm.ipa\`"
+            echo "- Build mode: \`${MODE:-unknown}\`"
+            echo "- Sideload with AltStore / Sideloadly / TrollStore / etc. (they re-sign locally)"
+            echo ""
+            echo "The \`OpenRealm\` workflow only \`dotnet build\`s — look at **OpenRealm iOS** for the IPA."
+          } >> "$GITHUB_STEP_SUMMARY"

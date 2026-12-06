@@ -83,10 +83,14 @@ Or:
 
 ```bash
 export GODOT=/path/to/Godot
-./OpenRealm/scripts/export-ios.sh
+./OpenRealm/scripts/export-ios.sh --xcode   # Xcode project, then package unsigned IPA
 ```
 
-CI workflow `OpenRealm iOS` attempts a headless export on macOS (artifact when signing is configured).
+### CI vs IPA
+
+The **`OpenRealm`** workflow (`Build server + Godot client`) only runs `dotnet build` — it never makes an IPA.
+
+The **`OpenRealm iOS`** workflow (macOS) exports an **unsigned** `OpenRealm.ipa` (no Apple ID) and uploads it as the **OpenRealm-IPA** artifact. Sideload tools re-sign locally. Godot still wants a Team ID string filled in — CI uses the dummy `UNSIGNED00` only so export isn’t blocked; the IPA is not Apple-signed.
 
 Touch: left stick move · right stick aim/fire · **ENTER** near portals.
 
