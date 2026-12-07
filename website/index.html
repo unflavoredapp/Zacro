@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Forge — deep folder tree</title>
+    <meta
+      name="description"
+      content="Browse unflavoredapp repositories as a deep outline folder tree."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="icon" href="./assets/avatar.png" type="image/png" />
+  </head>
+  <body>
+    <div class="noise" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="topbar__brand">
+        <img src="./assets/avatar.png" alt="" width="32" height="32" />
+        <div>
+          <p class="topbar__kicker">Deep tree</p>
+          <h1>Forge</h1>
+        </div>
+      </div>
+
+      <div class="topbar__center">
+        <label class="sr-only" for="repo-select">Repository</label>
+        <select id="repo-select"></select>
+        <p class="path" id="path-crumb" aria-live="polite">/</p>
+      </div>
+
+      <div class="topbar__right">
+        <span class="status" id="status-line">Loading…</span>
+        <a
+          class="topbar__link"
+          href="https://github.com/unflavoredapp"
+          target="_blank"
+          rel="noopener noreferrer"
+          >GitHub ↗</a
+        >
+      </div>
+    </header>
+
+    <main class="stage">
+      <section class="outline" aria-label="Outline tree">
+        <div class="outline__tree-pane">
+          <div class="pane-tools">
+            <button type="button" class="btn" id="expand-all">Expand</button>
+            <button type="button" class="btn" id="collapse-all">Collapse</button>
+            <input id="tree-filter" type="search" placeholder="Filter path…" autocomplete="off" />
+          </div>
+          <div class="outline__tree" id="outline-tree" role="tree"></div>
+        </div>
+        <aside class="outline__preview" aria-label="Preview">
+          <div class="preview__head">
+            <h2 id="preview-title">Preview</h2>
+            <p id="preview-path">Select a file</p>
+            <p class="file-host" id="file-host" hidden>
+              <span class="file-host__label">Host · xxxxxxxx.unlicense.cc</span>
+              <a id="file-host-link" href="#" target="_blank" rel="noopener noreferrer"></a>
+            </p>
+          </div>
+          <pre id="preview-body"><code>Open a file from the tree.</code></pre>
+        </aside>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>@unflavoredapp · Outline deep tree · each file gets <code>{xxxxxxxx}.unlicense.cc</code></p>
+    </footer>
+
+    <script src="./app.js" type="module"></script>
+  </body>
+</html>
