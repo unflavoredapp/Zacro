@@ -8,14 +8,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8765);
 const FILE_DOMAIN = (process.env.FILE_DOMAIN || "unlicense.cc").toLowerCase();
 const USER = "unflavoredapp";
-// 4 hex chars (0-9a-f) — short, auditable, collision-retried on insert
-const ID_LEN = 4;
+// 8 hex chars (0-9a-f) — room for media + app repos, still auditable
+const ID_LEN = 8;
 
 const app = express();
 app.disable("x-powered-by");
 
 function randomHexId() {
-  return crypto.randomBytes(2).toString("hex").slice(0, ID_LEN);
+  return crypto.randomBytes(4).toString("hex").slice(0, ID_LEN);
 }
 
 /** DNS-safe filename slug from basename (max ~40 chars). */
@@ -31,15 +31,15 @@ function slugFromPath(filePath) {
   return slug;
 }
 
-/** Host is only the 4-hex id: xxxx.unlicense.cc */
+/** Host is only the 8-hex id: xxxxxxxx.unlicense.cc */
 function parseFileHost(hostHeader = "") {
   const host = String(hostHeader).split(":")[0].toLowerCase();
   const domain = FILE_DOMAIN.replace(/\./g, "\\.");
 
-  let m = host.match(new RegExp(`^([0-9a-f]{4})\\.${domain}$`));
+  let m = host.match(new RegExp(`^([0-9a-f]{8})\\.${domain}$`));
   if (m) return m[1];
 
-  m = host.match(/^([0-9a-f]{4})\.localhost$/);
+  m = host.match(/^([0-9a-f]{8})\.localhost$/);
   if (m) return m[1];
 
   return null;
@@ -206,8 +206,8 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     domain: FILE_DOMAIN,
-    pattern: `{xxxx}.${FILE_DOMAIN}`,
-    idFormat: "4 hex chars [0-9a-f]",
+    pattern: `{xxxxxxxx}.${FILE_DOMAIN}`,
+    idFormat: "8 hex chars [0-9a-f]",
   });
 });
 
@@ -238,7 +238,7 @@ app.get("/api/file-id", async (req, res, next) => {
 app.get("/f/:id", async (req, res, next) => {
   try {
     const id = String(req.params.id || "").toLowerCase();
-    if (!/^[0-9a-f]{4}$/.test(id)) {
+    if (!/^[0-9a-f]{8}$/.test(id)) {
       res.status(404).type("html").send("<h1>Not found</h1>");
       return;
     }
@@ -287,5 +287,5 @@ app.use((err, _req, res, _next) => {
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Forge on http://127.0.0.1:${PORT}`);
-  console.log(`Hosts: {xxxx}.${FILE_DOMAIN}  (4 hex) → DNS *.${FILE_DOMAIN}`);
+  console.log(`Hosts: {xxxxxxxx}.${FILE_DOMAIN}  (8 hex) → DNS *.${FILE_DOMAIN}`);
 });
